@@ -2,12 +2,13 @@
 #define CG_IMAGEVIEWER_H
 
 #include <string>
+#include <vector>
 
 #include "cgbasegui.h"
 #include "cgimage.h"
-
-class CgImageViewer : public CgBaseGui{
-
+#include "EdgeHandling.h"
+class CgImageViewer : public CgBaseGui
+{
 
 public:
     
@@ -41,7 +42,6 @@ private:
     ImVec4 a1_cross_color;
     int a1_linewidth;
 
-
     // variables for Aufgabe 2
     float a2_contrastFactor {1.0f};
     int a2_brightnessValue {0};
@@ -51,6 +51,22 @@ private:
     int a2_bitDepth {8};
     float a2_s_low {0.0f};
     float a2_s_high {0.0f};
+
+    // variables and functions for Aufgabe 3
+    int m_filter_horizontal {3};
+    int m_filter_vertical {3};
+    std::vector<int> m_filter_coefficients {};
+    void drawTable(int c, int r);
+    int tableIndex(const int x, const int y) const;
+    int m_edge_handling = EDGE_HANDLING_NONE;
+    double a3_sigma {};
+    //variables and function for Aufgabe 4
+
+
+
+    //variable and functions for Aufgabe 5
+
+
 };
 
 #endif

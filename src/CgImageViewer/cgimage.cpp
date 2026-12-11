@@ -7,6 +7,7 @@
 #include <iostream>
 #include <algorithm>
 
+#include "EdgeHandling.h"
 CgImage::CgImage()
 {
     m_image_width=0;
@@ -156,11 +157,13 @@ void CgImage::deleteOrigImage()
 
 int CgImage::pixelIndex(const int x, const int y) const
 {
+    assert(x < m_image_width && y < m_image_height);
     return y*m_channels*m_image_width + m_channels*x;
 }
 
 int CgImage::pixelIndex(const int x, const int y, const int numberOfChannels) const
 {
+    assert(x < m_image_width && y < m_image_height);
     return y*numberOfChannels*m_image_width + numberOfChannels*x;
 }
 
@@ -335,6 +338,313 @@ void CgImage::robustAutoContrast(float s_low, float s_high, float histogramArray
     resetImage();
 }
 
+//==================================================================================
+//=================================== Aufgabe 3 ====================================
+//==================================================================================
+
+void CgImage::filterImage(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, int edgeHandling)
+{
+    switch (edgeHandling)
+    {
+    case EDGE_HANDLING_NONE:
+        filterImageEdgeHandlingNone(coefficients, kernelWidth, kernelHeight);
+        break;
+    case EDGE_HANDLING_ZERO_PAD:
+        filterImageEdgeHandlingZeroPad(coefficients, kernelWidth, kernelHeight);
+        break;
+    case EDGE_HANDLING_CONSTANT:
+        filterImageEdgeHandlingConstant(coefficients, kernelWidth, kernelHeight);
+        break;
+    case EDGE_HANDLING_MIRROR:
+        filterImageEdgeHandlingMirror(coefficients, kernelWidth, kernelHeight);
+        break;
+    default:
+        break;
+    }
+}
+
+void CgImage::filterImageEdgeHandlingNone(std::vector<int>& coefficients, int kernelWidth, int kernelHeight)
+{
+    std::cout << "Edge handling: none\n";
+    // M = rows, N = columns // K = kernel row side length, L = kernel column side length
+    //convertImageToGreyScale();
+    storeOriginalImage();
+    int K = kernelWidth / 2;
+    int L = kernelHeight / 2;
+    int sumOfCoefficients {0};
+    size_t numberOfCoefficients = coefficients.size();
+    for (size_t i = 0; i < numberOfCoefficients; ++i)
+    {
+        sumOfCoefficients += coefficients.at(i);
+    }
+    auto weightingFactor = 1.0/static_cast<double>(sumOfCoefficients);
+
+    // set up output image
+
+    size_t imageSize = m_image_height*m_image_width;
+    auto outputImage = new unsigned char[imageSize];
+    for (int imageCol = 0; imageCol < m_image_width; ++imageCol)
+    {
+        for (int imageRow = 0; imageRow < m_image_height; ++imageRow)
+        {
+            bool pixelOutOfBounds = (imageCol < K || imageCol >= m_image_width-K) || (imageRow < L || imageRow >= m_image_height - L);
+            //std::cout << "Pixel (col: " << imageCol << ", row: " << imageRow << ")" << " Out of bounds: " << pixelOutOfBounds << " L: " << L << " K: " << K << " Pixel Value: " << (int)m_image_data[pixelIndex(imageCol, imageRow)] << std::endl;
+            if (!pixelOutOfBounds)
+            {
+                // for each pixel:
+                // calculate min col index: (col - K)
+                // calculate min row index: (row - L)
+                // iterate over kernel col by row in nested loop
+                int accumulator {0};
+                for (int kernelCol = 0; kernelCol < kernelWidth; ++kernelCol)
+                {
+                    for (int kernelRow = 0; kernelRow < kernelHeight; ++kernelRow)
+                    {
+                        accumulator += m_image_data[pixelIndex(imageCol+kernelCol-K, imageRow+kernelRow-L)]
+                                       * coefficients.at(kernelIndex(kernelCol, kernelRow, kernelWidth, kernelHeight));
+                    }
+                }
+                //std::cout << " Accumulator value: " << accumulator;
+                outputImage[pixelIndex(imageCol, imageRow)] = (unsigned char)(std::clamp((int)((double)accumulator*weightingFactor), 0, 255));
+                //std::cout << ". weighting factor: " << weightingFactor << ". New Pixel Value: " << (int)(outputImage[pixelIndex(imageCol, imageRow)]) << std::endl;
+            } else
+            {
+                outputImage[pixelIndex(imageCol, imageRow)] = m_image_data[pixelIndex(imageCol, imageRow)];
+                //std::cout << " New = Old = " << (int)outputImage[pixelIndex(imageCol, imageRow)] << std::endl;
+            }
+        }
+
+    }
+    auto old_image_data = m_image_data;
+    m_image_data = outputImage;
+    free(old_image_data);
+    createTexture();
+    resetImage();
+}
+
+void CgImage::filterImageEdgeHandlingZeroPad(std::vector<int>& coefficients, int kernelWidth, int kernelHeight)
+{
+    std::cout << "Edge handling: zero pad\n";
+    // M = rows, N = columns // K = kernel row side length, L = kernel column side length
+    //convertImageToGreyScale();
+    storeOriginalImage();
+    int K = kernelWidth / 2;
+    int L = kernelHeight / 2;
+    int sumOfCoefficients {0};
+    size_t numberOfCoefficients = coefficients.size();
+    for (size_t i = 0; i < numberOfCoefficients; ++i)
+    {
+        sumOfCoefficients += coefficients.at(i);
+    }
+    auto weightingFactor = 1.0/static_cast<double>(sumOfCoefficients);
+
+    // set up output image
+
+    size_t imageSize = m_image_height*m_image_width;
+    auto outputImage = new unsigned char[imageSize];
+    for (int imageCol = 0; imageCol < m_image_width; ++imageCol)
+    {
+        for (int imageRow = 0; imageRow < m_image_height; ++imageRow)
+        {
+            //std::cout << "Pixel (col: " << imageCol << ", row: " << imageRow << ")" << " Out of bounds: " << pixelOutOfBounds << " L: " << L << " K: " << K << " Pixel Value: " << (int)m_image_data[pixelIndex(imageCol, imageRow)] << std::endl;
+            // for each pixel:
+            // calculate min col index: (col - K)
+            // calculate min row index: (row - L)
+            // iterate over kernel col by row in nested loop
+            int accumulator {0};
+            for (int kernelCol = 0; kernelCol < kernelWidth; ++kernelCol)
+            {
+                for (int kernelRow = 0; kernelRow < kernelHeight; ++kernelRow)
+                {
+                    int edgeHandlingX = imageCol+kernelCol-K;
+                    int edgeHandlingY = imageRow+kernelRow-L;
+                    if (!(edgeHandlingX < 0 || edgeHandlingY < 0 || edgeHandlingX >= m_image_width || edgeHandlingY >= m_image_height))
+                    {
+                        accumulator += m_image_data[pixelIndex(edgeHandlingX, edgeHandlingY)]
+                                      * coefficients.at(kernelIndex(kernelCol, kernelRow, kernelWidth, kernelHeight));
+                    }
+                }
+            }
+            //std::cout << " Accumulator value: " << accumulator;
+            outputImage[pixelIndex(imageCol, imageRow)] = (unsigned char)(std::clamp((int)((double)accumulator*weightingFactor), 0, 255));
+            //std::cout << ". weighting factor: " << weightingFactor << ". New Pixel Value: " << (int)(outputImage[pixelIndex(imageCol, imageRow)]) << std::endl;
+        }
+
+    }
+    auto old_image_data = m_image_data;
+    m_image_data = outputImage;
+    free(old_image_data);
+    createTexture();
+    resetImage();
+}
+
+void CgImage::filterImageEdgeHandlingMirror(std::vector<int>& coefficients, int kernelWidth, int kernelHeight)
+{
+    std::cout << "Edge handling: mirror\n";
+    // M = rows, N = columns // K = kernel row side length, L = kernel column side length
+    //convertImageToGreyScale();
+    storeOriginalImage();
+    int K = kernelWidth / 2;
+    int L = kernelHeight / 2;
+    int sumOfCoefficients {0};
+    size_t numberOfCoefficients = coefficients.size();
+    for (size_t i = 0; i < numberOfCoefficients; ++i)
+    {
+        sumOfCoefficients += coefficients.at(i);
+    }
+    auto weightingFactor = 1.0/static_cast<double>(sumOfCoefficients);
+
+    // set up output image
+
+    size_t imageSize = m_image_height*m_image_width;
+    auto outputImage = new unsigned char[imageSize];
+    for (int imageCol = 0; imageCol < m_image_width; ++imageCol)
+    {
+        for (int imageRow = 0; imageRow < m_image_height; ++imageRow)
+        {
+            //std::cout << "Pixel (col: " << imageCol << ", row: " << imageRow << ")" << " Out of bounds: " << pixelOutOfBounds << " L: " << L << " K: " << K << " Pixel Value: " << (int)m_image_data[pixelIndex(imageCol, imageRow)] << std::endl;
+            // for each pixel:
+            // calculate min col index: (col - K)
+            // calculate min row index: (row - L)
+            // iterate over kernel col by row in nested loop
+            int accumulator {0};
+            for (int kernelCol = 0; kernelCol < kernelWidth; ++kernelCol)
+            {
+                for (int kernelRow = 0; kernelRow < kernelHeight; ++kernelRow)
+                {
+                    int edgeHandlingX = std::clamp(std::abs(imageCol+kernelCol-K), 0, m_image_width-1);
+                    int edgeHandlingY = std::clamp(std::abs(imageRow+kernelRow-L), 0, m_image_height-1);
+                    accumulator += m_image_data[pixelIndex(edgeHandlingX, edgeHandlingY)]
+                                   * coefficients.at(kernelIndex(kernelCol, kernelRow, kernelWidth, kernelHeight));
+                }
+            }
+            //std::cout << " Accumulator value: " << accumulator;
+            outputImage[pixelIndex(imageCol, imageRow)] = (unsigned char)(std::clamp((int)((double)accumulator*weightingFactor), 0, 255));
+            //std::cout << ". weighting factor: " << weightingFactor << ". New Pixel Value: " << (int)(outputImage[pixelIndex(imageCol, imageRow)]) << std::endl;
+        }
+
+    }
+    auto old_image_data = m_image_data;
+    m_image_data = outputImage;
+    free(old_image_data);
+    createTexture();
+    resetImage();
+}
+
+void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, int kernelWidth, int kernelHeight)
+{
+    std::cout << "Edge handling: constant\n";
+    // M = rows, N = columns // K = kernel row side length, L = kernel column side length
+    //convertImageToGreyScale();
+    storeOriginalImage();
+    int K = kernelWidth / 2;
+    int L = kernelHeight / 2;
+    int sumOfCoefficients {0};
+    size_t numberOfCoefficients = coefficients.size();
+    for (size_t i = 0; i < numberOfCoefficients; ++i)
+    {
+        sumOfCoefficients += coefficients.at(i);
+    }
+    auto weightingFactor = 1.0/static_cast<double>(sumOfCoefficients);
+
+    // set up output image
+
+    size_t imageSize = m_image_height*m_image_width;
+    auto outputImage = new unsigned char[imageSize];
+    for (int imageCol = 0; imageCol < m_image_width; ++imageCol)
+    {
+        for (int imageRow = 0; imageRow < m_image_height; ++imageRow)
+        {
+            //std::cout << "Pixel (col: " << imageCol << ", row: " << imageRow << ")" << " Out of bounds: " << pixelOutOfBounds << " L: " << L << " K: " << K << " Pixel Value: " << (int)m_image_data[pixelIndex(imageCol, imageRow)] << std::endl;
+            // for each pixel:
+            // calculate min col index: (col - K)
+            // calculate min row index: (row - L)
+            // iterate over kernel col by row in nested loop
+            int accumulator {0};
+            for (int kernelCol = 0; kernelCol < kernelWidth; ++kernelCol)
+            {
+                for (int kernelRow = 0; kernelRow < kernelHeight; ++kernelRow)
+                {
+                    int edgeHandlingX = std::clamp(imageCol+kernelCol-K, 0, m_image_width-1);
+                    int edgeHandlingY = std::clamp(imageRow+kernelRow-L, 0, m_image_height-1);
+                    accumulator += m_image_data[pixelIndex(edgeHandlingX, edgeHandlingY)]
+                                   * coefficients.at(kernelIndex(kernelCol, kernelRow, kernelWidth, kernelHeight));
+                }
+            }
+            //std::cout << " Accumulator value: " << accumulator;
+            outputImage[pixelIndex(imageCol, imageRow)] = (unsigned char)(std::clamp((int)((double)accumulator*weightingFactor), 0, 255));
+            //std::cout << ". weighting factor: " << weightingFactor << ". New Pixel Value: " << (int)(outputImage[pixelIndex(imageCol, imageRow)]) << std::endl;
+        }
+
+    }
+    auto old_image_data = m_image_data;
+    m_image_data = outputImage;
+    free(old_image_data);
+    createTexture();
+    resetImage();
+}
+
+void CgImage::gaussianFilterImage(double sigma)
+{
+    storeOriginalImage();
+
+    int center =  static_cast<int>(3.0*sigma);
+    const size_t kernelSize1D = 2*center+1;
+    std::vector<double> kernel {};
+    kernel.reserve(kernelSize1D);
+    double sigmaSquared = sigma*sigma;
+
+    for (int i = 0; i < kernel.size(); ++i)
+    {
+        double r = center - i;
+        kernel.at(i) = std::exp(-0.5*(r*r))/sigmaSquared;
+    }
+
+    int halfKernelSize = static_cast<int>(kernelSize1D) / 2;
+
+    int imageSize = m_image_width*m_image_height;
+    auto intermediateImage = new unsigned char[imageSize];
+
+    // rows, result stored in intermediateImage
+    for (int rowRowPass = 0; rowRowPass < m_image_height; ++rowRowPass)
+    {
+        for (int colRowPass = 0; colRowPass < m_image_width; ++colRowPass)
+        {
+            double accumulator {0.0};
+            for (int kernelIndex = 0; kernelIndex < kernel.size(); ++kernelIndex)
+            {
+                int imageIndexX = std::clamp(std::abs(colRowPass + kernelIndex - halfKernelSize), 0, m_image_width);
+                accumulator += static_cast<double>(m_image_data[pixelIndex(imageIndexX, rowRowPass)]) * kernel.at(kernelIndex);
+            }
+            intermediateImage[pixelIndex(colRowPass, rowRowPass)] = static_cast<unsigned char>(std::clamp(static_cast<int>(accumulator), 0, 255));
+        }
+    }
+
+    // columns, result stored back in m_image_data
+    for (int colColPass = 0; colColPass < m_image_width; ++colColPass)
+    {
+        for (int rowColPass = 0; rowColPass < m_image_height; ++rowColPass)
+        {
+            double accumulator {0.0f};
+            for (int kernelIndex = 0; kernelIndex < kernel.size(); ++kernelIndex)
+            {
+                int imageIndexY = std::clamp(std::abs(rowColPass + kernelIndex - halfKernelSize), 0, m_image_height);
+                accumulator += static_cast<double>(intermediateImage[pixelIndex(colColPass, imageIndexY)] * kernel.at(kernelIndex));
+            }
+            m_image_data[pixelIndex(colColPass, rowColPass)] = static_cast<unsigned char>(std::clamp(static_cast<int>(accumulator), 0, 255));
+        }
+    }
+
+    // free intermediate
+    delete[] intermediateImage;
+
+    createTexture();
+    resetImage();
+}
+
+//==================================================================================
+//==================================== Helpers =====================================
+//==================================================================================
 // Simple helper function to load an image into unsigned char* with common settings
 bool CgImage::LoadFromFile(const char* filename)
 {

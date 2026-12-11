@@ -1,7 +1,10 @@
 #ifndef CGIMAGE_H
 #define CGIMAGE_H
 
-#include <GLFW/glfw3.h> 
+#include <vector>
+#include <GLFW/glfw3.h>
+
+#include "EdgeHandling.h"
 #include "imgui.h"
 
 class CgImage {
@@ -16,7 +19,7 @@ public:
   int getImageWidth();
   int getImageHeight();
   GLuint& getImageTexture();
-    
+  // A1
   void setIntensity(int pos_x, int pos_y, int r, int g, int b);
   void setIntensity(int pos_x, int pos_y, int intensity);
   int  getIntensity(int pos_x, int pos_y);
@@ -24,13 +27,24 @@ public:
   void drawCross(int r, int g, int b, int linewidth);
   void resetImage();
   void convertImageToGreyScale();
+
+  // A2
   double imageVariance();
   double imageMeanIntensity();
   void histogram(float targetArray[], size_t length);
   void changeContrast(double factor, float targetArray[]);
   void changeBrightnes(int value, float targetArray[]);
   void changeBitDepth(int newDepth, float targetArray[256]);
-  void robustAutoContrast(float s_low, float s_high, float histogram[256]);;
+  void robustAutoContrast(float s_low, float s_high, float histogram[256]);
+
+  // A3
+  void filterImage(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, int edgeHandling);
+  int kernelIndex(int x, int y, int w, int h)
+  {
+    assert(x<w && y<h);
+    return y * w + x;
+  }
+  void gaussianFilterImage(double sigma);
 
 private:
     
@@ -54,8 +68,12 @@ private:
   int pixelIndex(int x, int y) const;
   int pixelIndex(int x, int y, int numberOfChannels) const;
 
-  // Aufgabe 1
-    
+  // Aufgabe 3
+  void filterImageEdgeHandlingNone(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
+  void filterImageEdgeHandlingZeroPad(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
+  void filterImageEdgeHandlingConstant(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
+  void filterImageEdgeHandlingMirror(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
+
 
 };
 
