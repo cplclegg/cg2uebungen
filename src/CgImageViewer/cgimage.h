@@ -45,6 +45,7 @@ public:
     return y * w + x;
   }
   void gaussianFilterImage(double sigma);
+  void resetToOriginal();
 
 private:
     

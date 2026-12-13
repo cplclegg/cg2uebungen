@@ -219,10 +219,14 @@ void CgImageViewer::createAufgabe3Tab()
     {
         my_image.filterImage(m_filter_coefficients, m_filter_horizontal, m_filter_vertical, m_edge_handling);
     }
-    ImGui::InputDouble(" Sigma", &a3_sigma, 0.01f, 0.1f, "%.3f", 0);
+    ImGui::InputDouble(" Sigma", &a3_sigma, 0.5f, 1.0f, "%.3f", 0);
     if (ImGui::Button("Apply gaussian Filter"))
     {
         my_image.gaussianFilterImage(a3_sigma);
+    }
+    if (ImGui::Button("Reset image"))
+    {
+        my_image.resetToOriginal();
     }
 
 }
