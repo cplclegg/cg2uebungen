@@ -7,8 +7,8 @@
 #include "EdgeHandling.h"
 #include "imgui.h"
 
-class CgImage {
-
+class CgImage
+{
 public:
 
   CgImage();
@@ -45,7 +45,12 @@ public:
     return y * w + x;
   }
   void gaussianFilterImage(double sigma);
+
   void resetToOriginal();
+
+  // A4
+  void cannyEdgeDetector(double sigma,  double thresholdLow, double thresholdHigh);
+
 
 private:
     
@@ -60,20 +65,28 @@ private:
   int m_orig_channels;
 private:
 
-// Simple helper function to convert unsigned char* into OpenGL Texture 
+  // Simple helper function to convert unsigned char* into OpenGL Texture
   void createTexture();
 
   void storeOriginalImage();
   void deleteImage();
   void deleteOrigImage();
-  int pixelIndex(int x, int y) const;
-  int pixelIndex(int x, int y, int numberOfChannels) const;
+  [[nodiscard]] int pixelIndex(int x, int y) const;
+  [[nodiscard]] int pixelIndex(int x, int y, int numberOfChannels) const;
 
   // Aufgabe 3
   void filterImageEdgeHandlingNone(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
   void filterImageEdgeHandlingZeroPad(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
   void filterImageEdgeHandlingConstant(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
   void filterImageEdgeHandlingMirror(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
+  void gaussianFilter(double sigma);
+
+  // Aufgabe 4
+  [[nodiscard]] std::vector<double> filterHorizontal(const std::vector<double>& kernel) const;
+  [[nodiscard]] std::vector<double> filterVertical(const std::vector<double>& kernel) const;
+  [[nodiscard]] int getOrientationSector(double dx, double dy) const;
+  [[nodiscard]] bool isLocalMax(std::vector<double> magnitudes, int col, int row, int direction, double thresholdLow);
+  void traceAndTreshold(std::vector<double>& maxMagnitude, std::vector<unsigned char>& binaryEdgePixels, int u0, int v0, double thresholdLow);
 
 
 };

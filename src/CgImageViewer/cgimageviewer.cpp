@@ -232,7 +232,10 @@ void CgImageViewer::createAufgabe3Tab()
 }
 void CgImageViewer::createAufgabe4Tab()
 {
-    ImGui::Text("Das ist der Tab für Aufgabe 4!\nadd whatever you need");
+    if (ImGui::Button("Canny Edge Detection"))
+    {
+        my_image.cannyEdgeDetector(0.0, 0.0, 0.0);
+    }
 }
 void CgImageViewer::createAufgabe5Tab()
 {
