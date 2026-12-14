@@ -61,8 +61,9 @@ private:
     int m_edge_handling = EDGE_HANDLING_NONE;
     double a3_sigma {};
     //variables and function for Aufgabe 4
-
-
+    double a4_sigma {1.4};
+    double a4_tlow {5.0};
+    double a4_thigh {15.0};
 
     //variable and functions for Aufgabe 5
 

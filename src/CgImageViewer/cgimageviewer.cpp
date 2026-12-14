@@ -219,7 +219,7 @@ void CgImageViewer::createAufgabe3Tab()
     {
         my_image.filterImage(m_filter_coefficients, m_filter_horizontal, m_filter_vertical, m_edge_handling);
     }
-    ImGui::InputDouble(" Sigma", &a3_sigma, 0.5f, 1.0f, "%.3f", 0);
+    ImGui::InputDouble(" Sigma", &a3_sigma, 0.5, 1.0, "%.3f", 0);
     if (ImGui::Button("Apply gaussian Filter"))
     {
         my_image.gaussianFilterImage(a3_sigma);
@@ -232,9 +232,26 @@ void CgImageViewer::createAufgabe3Tab()
 }
 void CgImageViewer::createAufgabe4Tab()
 {
+    bool filterChanged = ImGui::InputInt("x", &m_filter_horizontal, 2, 10);
+    filterChanged |= ImGui::InputInt("y", &m_filter_vertical, 2, 10);
+    m_filter_horizontal = std::min(std::max(1, m_filter_horizontal), 11);
+    m_filter_vertical = std::min(std::max(1, m_filter_vertical), 11);
+    if (filterChanged)
+    {
+        m_filter_coefficients.assign(m_filter_horizontal*m_filter_vertical, 1);
+    }
+    drawTable(m_filter_horizontal, m_filter_vertical);
+    if (ImGui::Button("Kernel Edge Detection"))
+    {
+        my_image.filterImage(m_filter_coefficients, m_filter_horizontal, m_filter_vertical, EDGE_HANDLING_CONSTANT);
+    }
+    ImGui::InputDouble("Sigma", &a4_sigma, 0.1, 1.0, "%.2f", 0);
+    ImGui::InputDouble("Threshold low", &a4_tlow, 0.1, 1.0, "%.2f", 0);
+    ImGui::InputDouble("Threshold high", &a4_thigh, 0.1, 1.0, "%.2f", 0);
+
     if (ImGui::Button("Canny Edge Detection"))
     {
-        my_image.cannyEdgeDetector(0.0, 0.0, 0.0);
+        my_image.cannyEdgeDetector(a4_sigma, a4_tlow, a4_thigh);
     }
 }
 void CgImageViewer::createAufgabe5Tab()
