@@ -1,0 +1,18 @@
+//
+// Created by tomnir on 11.12.26.
+//
+
+#ifndef CGTOOLKIT_EDGEHANDLING_H
+#define CGTOOLKIT_EDGEHANDLING_H
+
+
+enum EdgeHandling
+{
+    EDGE_HANDLING_NONE,
+    EDGE_HANDLING_ZERO_PAD,
+    EDGE_HANDLING_CONSTANT,
+    EDGE_HANDLING_MIRROR
+};
+
+
+#endif //CGTOOLKIT_EDGEHANDLING_H

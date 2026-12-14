@@ -157,6 +157,10 @@ void CgImage::deleteOrigImage()
 
 int CgImage::pixelIndex(const int x, const int y) const
 {
+    if (!(x < m_image_width && y < m_image_height))
+    {
+        std::cout << "Error: out of bounds matrix access. (x,y)=(" << x << "," << y << ")\n";
+    }
     assert(x < m_image_width && y < m_image_height);
     return y*m_channels*m_image_width + m_channels*x;
 }
@@ -554,7 +558,8 @@ void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, in
     {
         sumOfCoefficients += coefficients.at(i);
     }
-    auto weightingFactor = 1.0/static_cast<double>(sumOfCoefficients);
+    double weightingFactor {1.0};
+    if (sumOfCoefficients != 0) weightingFactor = 1.0/static_cast<double>(sumOfCoefficients);
 
     // set up output image
 
@@ -581,7 +586,7 @@ void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, in
                 }
             }
             //std::cout << " Accumulator value: " << accumulator;
-            outputImage[pixelIndex(imageCol, imageRow)] = (unsigned char)(std::clamp((int)((double)accumulator*weightingFactor), 0, 255));
+            outputImage[pixelIndex(imageCol, imageRow)] = (unsigned char)std::clamp(accumulator*weightingFactor, 0.0, 255.0);
             //std::cout << ". weighting factor: " << weightingFactor << ". New Pixel Value: " << (int)(outputImage[pixelIndex(imageCol, imageRow)]) << std::endl;
         }
 
@@ -621,7 +626,7 @@ void CgImage::gaussianFilter(double sigma)
 
     int imageSize = m_image_width*m_image_height;
     std::vector<double> intermediateImage (imageSize);
-
+    std::cout << "rowpass\n";
     for (int rowRowPass = 0; rowRowPass < m_image_height; ++rowRowPass)
     {
         for (int colRowPass = 0; colRowPass < m_image_width; ++colRowPass)
@@ -635,11 +640,12 @@ void CgImage::gaussianFilter(double sigma)
             intermediateImage[pixelIndex(colRowPass, rowRowPass)] = accumulator;
         }
     }
+    std::cout << "colpass\n";
 
     // columns, result stored back in m_image_data
-    for (int rowColPass = 0; rowColPass < m_image_width; ++rowColPass)
+    for (int rowColPass = 0; rowColPass < m_image_height; ++rowColPass)
     {
-        for (int colColPass = 0; colColPass < m_image_height; ++colColPass)
+        for (int colColPass = 0; colColPass < m_image_width; ++colColPass)
         {
             double accumulator {0.0f};
             for (int kernelIndex = 0; kernelIndex < kernel.size(); ++kernelIndex)
@@ -665,6 +671,7 @@ void CgImage::resetToOriginal()
 
 void CgImage::cannyEdgeDetector(double sigma,  double thresholdLow, double thresholdHigh)
 {
+    std::cout << "Canny edge detection\n";
     storeOriginalImage();
     auto pixelCount = m_image_width*m_image_height;
     gaussianFilter(sigma);
@@ -676,10 +683,10 @@ void CgImage::cannyEdgeDetector(double sigma,  double thresholdLow, double thres
     maxMagnitudes.assign(pixelCount, 0.0);
     std::vector<unsigned char> binaryEdgePixels (pixelCount);
     binaryEdgePixels.assign(pixelCount, 0);
-
-    for (int row = 0; row < m_image_height; ++row)
+    std::cout << "prep done\n";
+    for (int col = 0; col < m_image_width; ++col)
     {
-        for (int col = 0; col < m_image_width; ++col)
+        for (int row = 0; row < m_image_height; ++row)
         {
             double xGradSquared = gradientX[pixelIndex(col, row)] * gradientX[pixelIndex(col, row)];
             double yGradSquared = gradientY[pixelIndex(col, row)] * gradientY[pixelIndex(col, row)];
@@ -687,7 +694,7 @@ void CgImage::cannyEdgeDetector(double sigma,  double thresholdLow, double thres
             //std::cout << "Gradient magnitude at uv(" << col << "," << row << "): " << gradientMagnitudes[pixelIndex(col, row)] << std::endl;;
         }
     }
-
+    std::cout << "magnitudes done\n";
     for (int u = 1; u < m_image_width-1; ++u)
     {
         for (int v = 1; v < m_image_height-1; ++v)
@@ -702,11 +709,12 @@ void CgImage::cannyEdgeDetector(double sigma,  double thresholdLow, double thres
             }
         }
     }
-
+    std::cout << "local maxima\n";
     for (int u = 1; u < m_image_width-1; ++u)
     {
         for (int v = 1; v < m_image_height-1; ++v)
         {
+            std::cout << "inner loop (u,v)=(" << u << "," << v << ")\n";
             if (maxMagnitudes.at(pixelIndex(u,v)) >= thresholdHigh && binaryEdgePixels.at(pixelIndex(u,v)) == 0)
             {
                 traceAndTreshold(maxMagnitudes, binaryEdgePixels, u, v, thresholdLow);
