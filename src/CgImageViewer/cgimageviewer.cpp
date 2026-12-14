@@ -7,12 +7,14 @@ CgImageViewer::CgImageViewer()
     a1_linewidth=0;
     gui_current_path="";
     show_demo_window=false;
+    m_filter_coefficients = std::vector<int>(m_filter_horizontal*m_filter_vertical, 1);
 }
 
 CgImageViewer::CgImageViewer(std::string current_path)
 {
     gui_current_path=current_path;
     show_demo_window=false;
+    m_filter_coefficients = std::vector<int>(m_filter_horizontal*m_filter_vertical, 1);
 }
 
 
@@ -78,6 +80,7 @@ void CgImageViewer::createTestImageView()
         imageview_filename+=gui_current_path;
         imageview_filename+=(std::string)items[item_current];
         my_image.LoadFromFile(imageview_filename.c_str());
+        my_image.convertImageToGreyScale();
         //a2_variance = my_image.imageVariance();
         //a2_mean_intensity = my_image.imageMeanIntensity();
 
@@ -172,35 +175,111 @@ void CgImageViewer::createAufgabe2Tab()
     ImGui::PlotHistogram("##histogram", a2_histogram, 256, 0, NULL, 0.0f, FLT_MAX, ImVec2(0, 80.0f));
     if (ImGui::SliderFloat("Contrast", &a2_contrastFactor, 0, 5.0f))
     {
+        my_image.convertImageToGreyScale();
         my_image.changeContrast(a2_contrastFactor, a2_histogram);
     }
     if (ImGui::SliderInt("Brightness", &a2_brightnessValue, -255, 255))
     {
+        my_image.convertImageToGreyScale();
         my_image.changeBrightnes(a2_brightnessValue, a2_histogram);
     }
     if (ImGui::SliderInt("Bit depth", &a2_bitDepth, 1, 8))
     {
+        my_image.convertImageToGreyScale();
         my_image.changeBitDepth(a2_bitDepth, a2_histogram);
     }
     ImGui::Text("Robust automatic contrast:");
-    if (ImGui::SliderFloat("S_low", &a2_s_low, 0.0f, 0.5f))
+    if (ImGui::SliderFloat("S_low", &a2_s_low, 0.0f, 1.0f))
     {
+        my_image.convertImageToGreyScale();
         my_image.robustAutoContrast(a2_s_low, a2_s_high, a2_histogram);
     }
-    if (ImGui::SliderFloat("S_high", &a2_s_high, 0.0f, 0.5f))
+    if (ImGui::SliderFloat("S_high", &a2_s_high, 0.0f, 1.0f))
     {
+        my_image.convertImageToGreyScale();
         my_image.robustAutoContrast(a2_s_low, a2_s_high, a2_histogram);
     }
 }
 void CgImageViewer::createAufgabe3Tab()
 {
-    ImGui::Text("Das ist der Tab für Aufgabe 3!\nadd whatever you need");
+    bool filterChanged = ImGui::InputInt("x", &m_filter_horizontal, 2, 10);
+    filterChanged |= ImGui::InputInt("y", &m_filter_vertical, 2, 10);
+    m_filter_horizontal = std::min(std::max(1, m_filter_horizontal), 11);
+    m_filter_vertical = std::min(std::max(1, m_filter_vertical), 11);
+    if (filterChanged)
+    {
+        m_filter_coefficients.assign(m_filter_horizontal*m_filter_vertical, 1);
+    }
+    drawTable(m_filter_horizontal, m_filter_vertical);
+    ImGui::RadioButton("None", &m_edge_handling, EDGE_HANDLING_NONE);
+    ImGui::RadioButton("Zero pad", &m_edge_handling, EDGE_HANDLING_ZERO_PAD);
+    ImGui::RadioButton("Constant", &m_edge_handling, EDGE_HANDLING_CONSTANT);
+    ImGui::RadioButton("Mirror", &m_edge_handling, EDGE_HANDLING_MIRROR);
+    if (ImGui::Button("Apply filter"))
+    {
+        my_image.filterImage(m_filter_coefficients, m_filter_horizontal, m_filter_vertical, m_edge_handling);
+    }
+    ImGui::InputDouble(" Sigma", &a3_sigma, 0.5, 1.0, "%.3f", 0);
+    if (ImGui::Button("Apply gaussian Filter"))
+    {
+        my_image.gaussianFilterImage(a3_sigma);
+    }
+    if (ImGui::Button("Reset image"))
+    {
+        my_image.resetToOriginal();
+    }
+
 }
 void CgImageViewer::createAufgabe4Tab()
 {
-    ImGui::Text("Das ist der Tab für Aufgabe 4!\nadd whatever you need");
+    bool filterChanged = ImGui::InputInt("x", &m_filter_horizontal, 2, 10);
+    filterChanged |= ImGui::InputInt("y", &m_filter_vertical, 2, 10);
+    m_filter_horizontal = std::min(std::max(1, m_filter_horizontal), 11);
+    m_filter_vertical = std::min(std::max(1, m_filter_vertical), 11);
+    if (filterChanged)
+    {
+        m_filter_coefficients.assign(m_filter_horizontal*m_filter_vertical, 1);
+    }
+    drawTable(m_filter_horizontal, m_filter_vertical);
+    if (ImGui::Button("Kernel Edge Detection"))
+    {
+        my_image.filterImage(m_filter_coefficients, m_filter_horizontal, m_filter_vertical, EDGE_HANDLING_CONSTANT);
+    }
+    ImGui::InputDouble("Sigma", &a4_sigma, 0.1, 1.0, "%.2f", 0);
+    ImGui::InputDouble("Threshold low", &a4_tlow, 0.1, 1.0, "%.2f", 0);
+    ImGui::InputDouble("Threshold high", &a4_thigh, 0.1, 1.0, "%.2f", 0);
+
+    if (ImGui::Button("Canny Edge Detection"))
+    {
+        my_image.cannyEdgeDetector(a4_sigma, a4_tlow, a4_thigh);
+    }
 }
 void CgImageViewer::createAufgabe5Tab()
 {
     ImGui::Text("Das ist der Tab für Aufgabe 5!\nadd whatever you need");
+}
+
+void CgImageViewer::drawTable(int c, int r)
+{
+    if (ImGui::BeginTable("Filterparameter", c))
+    {
+        for (int row = 0; row < r; ++row)
+        {
+            ImGui::TableNextRow();
+            ImGui::PushID(row);
+            for (int col = 0; col < c; ++col)
+            {
+                ImGui::TableSetColumnIndex(col);
+                ImGui::PushID(col);
+                ImGui::InputInt("##coeff", &m_filter_coefficients[tableIndex(col, row)], 0);
+                ImGui::PopID();
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+}
+int CgImageViewer::tableIndex(const int x, const int y) const
+{
+    return y*m_filter_horizontal + x;
 }
