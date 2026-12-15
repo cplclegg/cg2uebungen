@@ -556,9 +556,9 @@ void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, in
     size_t numberOfCoefficients = coefficients.size();
     for (size_t i = 0; i < numberOfCoefficients; ++i)
     {
-        sumOfCoefficients += coefficients.at(i);
+        sumOfCoefficients += std::abs(coefficients.at(i));
     }
-    double weightingFactor {1.0};
+    double weightingFactor {};
     if (sumOfCoefficients != 0) weightingFactor = 1.0/static_cast<double>(sumOfCoefficients);
 
     // set up output image
@@ -675,11 +675,11 @@ void CgImage::cannyEdgeDetector(double sigma,  double thresholdLow, double thres
     storeOriginalImage();
     auto pixelCount = m_image_width*m_image_height;
     gaussianFilter(sigma);
-    std::vector<double> gradientKernel {-0.5, 0.0, 0.5};
+    std::vector<int> gradientKernel {-1, 0, 1};
     auto gradientX = filterHorizontal(gradientKernel);
     auto gradientY = filterVertical(gradientKernel);
-    std::vector<double> gradientMagnitudes(pixelCount);
-    std::vector<double> maxMagnitudes(pixelCount);
+    std::vector<int> gradientMagnitudes(pixelCount);
+    std::vector<int> maxMagnitudes(pixelCount);
     maxMagnitudes.assign(pixelCount, 0.0);
     std::vector<unsigned char> binaryEdgePixels (pixelCount);
     binaryEdgePixels.assign(pixelCount, 0);
@@ -714,7 +714,6 @@ void CgImage::cannyEdgeDetector(double sigma,  double thresholdLow, double thres
     {
         for (int v = 1; v < m_image_height-1; ++v)
         {
-            std::cout << "inner loop (u,v)=(" << u << "," << v << ")\n";
             if (maxMagnitudes.at(pixelIndex(u,v)) >= thresholdHigh && binaryEdgePixels.at(pixelIndex(u,v)) == 0)
             {
                 traceAndTreshold(maxMagnitudes, binaryEdgePixels, u, v, thresholdLow);
@@ -745,11 +744,11 @@ int CgImage::getOrientationSector(double dx, double dy) const
     std::cout << "sector computation failed\n";
     return -1;
 }
-bool CgImage::isLocalMax(std::vector<double> magnitudes, int col, int row, int direction, double thresholdLow)
+bool CgImage::isLocalMax(std::vector<int>& magnitudes, int col, int row, int direction, double thresholdLow)
 {
-    double mC = magnitudes.at(pixelIndex(col, row));
+    int mC = magnitudes.at(pixelIndex(col, row));
     if (mC < thresholdLow) return false;
-    double mL {}, mR {};
+    int mL {}, mR {};
     switch (direction)
     {
     case 0:
@@ -773,7 +772,7 @@ bool CgImage::isLocalMax(std::vector<double> magnitudes, int col, int row, int d
     }
     return (mL <= mC) && (mC >= mR);
 }
-void CgImage::traceAndTreshold(std::vector<double>& maxMagnitude, std::vector<unsigned char>& binaryEdgePixels, int u0, int v0, double thresholdLow)
+void CgImage::traceAndTreshold(std::vector<int>& maxMagnitude, std::vector<unsigned char>& binaryEdgePixels, int u0, int v0, double thresholdLow)
 {
     binaryEdgePixels.at(pixelIndex(u0, v0)) = 255;
     int uL = std::max(u0-1, 0);
@@ -797,40 +796,51 @@ void CgImage::traceAndTreshold(std::vector<double>& maxMagnitude, std::vector<un
 //=============================== Aufgabe 4 helpers ================================
 //==================================================================================
 
-std::vector<double> CgImage::filterHorizontal(const std::vector<double>& kernel) const
+std::vector<int> CgImage::filterHorizontal(const std::vector<int>& kernel) const
 {
     size_t radius = kernel.size()/2;
-    std::vector<double> result(m_image_width*m_image_height);
+    int coefficientSum {0};
+    for (auto& x : kernel)
+    {
+        coefficientSum += std::abs(x);
+    }
+
+    std::vector<int> result(m_image_width*m_image_height);
     for (int row = 0; row < m_image_height; ++row)
     {
         for (int col = 0; col < m_image_width; ++col)
         {
-            double accumulator {0.0};
+            int accumulator {0};
             for (int kernelIndex = 0; kernelIndex < kernel.size(); ++kernelIndex)
             {
                 int imageX = std::clamp(static_cast<int>(col - radius + kernelIndex), 0, m_image_width-1);
                 int imageY = row;
-                accumulator += (double)(m_image_data[pixelIndex(imageX, imageY)])*kernel.at(kernelIndex);
+                accumulator += m_image_data[pixelIndex(imageX, imageY)]*kernel.at(kernelIndex);
             }
             result.at(pixelIndex(col, row)) = accumulator;
         }
     }
     return result;
 }
-std::vector<double> CgImage::filterVertical(const std::vector<double>& kernel) const
+std::vector<int> CgImage::filterVertical(const std::vector<int>& kernel) const
 {
     size_t radius = kernel.size()/2;
-    std::vector<double> result(m_image_width*m_image_height);
+    int coefficientSum {0};
+    for (auto& x : kernel)
+    {
+        coefficientSum += std::abs(x);
+    }
+    std::vector<int> result(m_image_width*m_image_height);
     for (int row = 0; row < m_image_height; ++row)
     {
         for (int col = 0; col < m_image_width; ++col)
         {
-            double accumulator {0.0};
+            int accumulator {0};
             for (int kernelIndex = 0; kernelIndex < kernel.size(); ++kernelIndex)
             {
                 int imageX = col;
                 int imageY = std::clamp(static_cast<int>(row - radius + kernelIndex), 0, m_image_height-1);
-                accumulator += (double)(m_image_data[pixelIndex(imageX, imageY)])*kernel.at(kernelIndex);
+                accumulator += m_image_data[pixelIndex(imageX, imageY)]*kernel.at(kernelIndex);
             }
             result.at(pixelIndex(col, row)) = accumulator;
         }

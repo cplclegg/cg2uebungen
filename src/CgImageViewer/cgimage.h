@@ -47,6 +47,7 @@ public:
   void gaussianFilterImage(double sigma);
 
   void resetToOriginal();
+  void gaussianFilter(double sigma);
 
   // A4
   void cannyEdgeDetector(double sigma,  double thresholdLow, double thresholdHigh);
@@ -79,14 +80,13 @@ private:
   void filterImageEdgeHandlingZeroPad(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
   void filterImageEdgeHandlingConstant(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
   void filterImageEdgeHandlingMirror(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
-  void gaussianFilter(double sigma);
 
   // Aufgabe 4
-  [[nodiscard]] std::vector<double> filterHorizontal(const std::vector<double>& kernel) const;
-  [[nodiscard]] std::vector<double> filterVertical(const std::vector<double>& kernel) const;
+  [[nodiscard]] std::vector<int> filterHorizontal(const std::vector<int>& kernel) const;
+  [[nodiscard]] std::vector<int> filterVertical(const std::vector<int>& kernel) const;
   [[nodiscard]] int getOrientationSector(double dx, double dy) const;
-  [[nodiscard]] bool isLocalMax(std::vector<double> magnitudes, int col, int row, int direction, double thresholdLow);
-  void traceAndTreshold(std::vector<double>& maxMagnitude, std::vector<unsigned char>& binaryEdgePixels, int u0, int v0, double thresholdLow);
+  [[nodiscard]] bool isLocalMax(std::vector<int>& magnitudes, int col, int row, int direction, double thresholdLow);
+  void traceAndTreshold(std::vector<int>& maxMagnitude, std::vector<unsigned char>& binaryEdgePixels, int u0, int v0, double thresholdLow);
 
 
 };
