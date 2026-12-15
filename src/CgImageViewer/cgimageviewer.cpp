@@ -254,6 +254,16 @@ void CgImageViewer::createAufgabe4Tab()
     {
         my_image.cannyEdgeDetector(a4_sigma, a4_tlow, a4_thigh);
     }
+    ImGui::InputDouble("USM-Sigma", &a4_2b_sigma, 0.1, 1.0, "%.2f", 0);
+    ImGui::SliderFloat("Weight", &a4_weight, 0.2, 4.0, "%.2f", 0);
+    if (ImGui::Button("USM-Filter"))
+    {
+        my_image.usmFilter(a4_2b_sigma, a4_weight);
+    }
+    if (ImGui::Button("Reset image"))
+    {
+        my_image.resetToOriginal();
+    }
 }
 void CgImageViewer::createAufgabe5Tab()
 {

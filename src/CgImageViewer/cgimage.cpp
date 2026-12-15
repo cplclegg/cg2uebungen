@@ -6,6 +6,7 @@
 #include "stb_image.h"
 #include <iostream>
 #include <algorithm>
+#include <cstring>
 
 #include "EdgeHandling.h"
 CgImage::CgImage()
@@ -808,6 +809,29 @@ void CgImage::traceAndTreshold(std::vector<int>& maxMagnitude, std::vector<unsig
     }
 }
 
+void CgImage::usmFilter(double sigma, double a)
+{
+    storeOriginalImage();
+    gaussianFilter(sigma);
+    int imageSize = m_image_width*m_image_height;
+    auto filteredImageData = new unsigned char[imageSize];
+    std::memcpy(filteredImageData, m_image_data, imageSize);
+    resetImage();
+    std::vector<int> mask (imageSize);
+    for (int i = 0; i < imageSize; ++i)
+    {
+        //std::cout << "Filtered image value: " << (int)filteredImageData[i] << ". Original: " << (int)m_image_data[i];
+        mask[i] = (int)m_image_data[i]-(int)filteredImageData[i];
+        //std::cout << ". Mask value: " << mask[i];
+        mask[i] = (int)((double)mask[i] * a);
+        //std::cout << ". Weighted mask value: " << mask[i];
+        m_image_data[i] = std::clamp(m_image_data[i]+mask[i], 0, 255);
+        //std::cout << ". Clamped image value: " << (int)m_image_data[i] << std::endl;
+    }
+    createTexture();
+    resetImage();
+}
+
 //==================================================================================
 //=============================== Aufgabe 4 helpers ================================
 //==================================================================================
@@ -863,6 +887,12 @@ std::vector<int> CgImage::filterVertical(const std::vector<int>& kernel) const
     }
     return result;
 }
+
+//==================================================================================
+//=================================== Aufgabe 5 ====================================
+//==================================================================================
+
+
 
 //==================================================================================
 //==================================== Helpers =====================================

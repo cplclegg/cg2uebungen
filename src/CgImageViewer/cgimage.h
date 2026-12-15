@@ -51,7 +51,7 @@ public:
 
   // A4
   void cannyEdgeDetector(double sigma,  double thresholdLow, double thresholdHigh);
-
+  void usmFilter(double sigma, double a);
 
 private:
     
@@ -66,6 +66,7 @@ private:
   int m_orig_channels;
 
   std::vector<int> m_derivative_filter_results {};
+  std::vector<int> m_canny_magnitudes {};
 private:
 
   // Simple helper function to convert unsigned char* into OpenGL Texture
@@ -90,6 +91,7 @@ private:
   [[nodiscard]] int getOrientationSector(double dx, double dy) const;
   [[nodiscard]] bool isLocalMax(std::vector<int>& magnitudes, int col, int row, int direction, double thresholdLow);
   void traceAndTreshold(std::vector<int>& maxMagnitude, std::vector<unsigned char>& binaryEdgePixels, int u0, int v0, double thresholdLow);
+
 
 
 };
