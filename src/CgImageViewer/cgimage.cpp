@@ -689,59 +689,92 @@ void CgImage::resetToOriginal()
 void CgImage::cannyEdgeDetector(double sigma,  double thresholdLow, double thresholdHigh)
 {
     std::cout << "Canny edge detection\n";
-    storeOriginalImage();
+    if (!(m_image_dirty || m_sigma_dirty || m_low_threshold_dirty || m_high_threshold_dirty))
+    {
+        std::cout << "Nothing to do.\n";
+        return;
+    };
+    // everything depend on sigma.
+    bool magnitudesDirty {false};
+    bool maxMagnitudeDirty {false};
     auto pixelCount = m_image_width*m_image_height;
-    gaussianFilter(sigma);
-    std::vector<int> gradientKernel {-1, 0, 1};
-    auto gradientX = filterHorizontal(gradientKernel);
-    auto gradientY = filterVertical(gradientKernel);
-    std::vector<int> gradientMagnitudes(pixelCount);
-    std::vector<int> maxMagnitudes(pixelCount);
-    maxMagnitudes.assign(pixelCount, 0.0);
-    std::vector<unsigned char> binaryEdgePixels (pixelCount);
-    binaryEdgePixels.assign(pixelCount, 0);
-    std::cout << "prep done\n";
-    for (int col = 0; col < m_image_width; ++col)
+
+    if (m_image_dirty || m_sigma_dirty)
     {
-        for (int row = 0; row < m_image_height; ++row)
+        storeOriginalImage();
+        gaussianFilter(sigma);
+        std::vector gradientKernel {-1, 0, 1};
+        m_canny_xfiltered = filterHorizontal(gradientKernel);
+        m_canny_yfiltered = filterVertical(gradientKernel);
+        m_canny_gradient_magnitudes.resize(pixelCount);
+        m_canny_max_magnitudes.resize(pixelCount);
+        m_canny_max_magnitudes.assign(pixelCount, 0.0);
+        m_canny_binary_edge_pixels.resize(pixelCount);
+        m_canny_binary_edge_pixels.assign(pixelCount, 0);
+        std::cout << "prep done\n";
+        for (int col = 0; col < m_image_width; ++col)
         {
-            double xGradSquared = gradientX[pixelIndex(col, row)] * gradientX[pixelIndex(col, row)];
-            double yGradSquared = gradientY[pixelIndex(col, row)] * gradientY[pixelIndex(col, row)];
-            gradientMagnitudes[pixelIndex(col, row)] = std::sqrt(xGradSquared+yGradSquared);
-            //std::cout << "Gradient magnitude at uv(" << col << "," << row << "): " << gradientMagnitudes[pixelIndex(col, row)] << std::endl;;
-        }
-    }
-    std::cout << "magnitudes done\n";
-    for (int u = 1; u < m_image_width-1; ++u)
-    {
-        for (int v = 1; v < m_image_height-1; ++v)
-        {
-            auto dx = gradientX.at(pixelIndex(u, v));
-            auto dy = gradientY.at(pixelIndex(u, v));
-            int orientationSector = getOrientationSector(dx, dy);
-            auto mag = gradientMagnitudes.at(pixelIndex(u,v));
-            if (isLocalMax(gradientMagnitudes, u, v, orientationSector, thresholdLow))
+            for (int row = 0; row < m_image_height; ++row)
             {
-                maxMagnitudes.at(pixelIndex(u,v)) = mag;
+                double xGradSquared = m_canny_xfiltered[pixelIndex(col, row)] * m_canny_xfiltered[pixelIndex(col, row)];
+                double yGradSquared = m_canny_yfiltered[pixelIndex(col, row)] * m_canny_yfiltered[pixelIndex(col, row)];
+                m_canny_gradient_magnitudes[pixelIndex(col, row)] = std::sqrt(xGradSquared+yGradSquared);
+                //std::cout << "Gradient magnitude at uv(" << col << "," << row << "): " << gradientMagnitudes[pixelIndex(col, row)] << std::endl;;
             }
         }
+        magnitudesDirty = true;
+        std::cout << "magnitudes done\n";
     }
-    std::cout << "local maxima\n";
-    for (int u = 1; u < m_image_width-1; ++u)
+    if (m_low_threshold_dirty || magnitudesDirty)
     {
-        for (int v = 1; v < m_image_height-1; ++v)
+        std::cout << "Threshold low changed: " << m_low_threshold_dirty << " or magnitude recomputed: " << magnitudesDirty << std::endl;;
+        for (int u = 1; u < m_image_width-1; ++u)
         {
-            if (maxMagnitudes.at(pixelIndex(u,v)) >= thresholdHigh && binaryEdgePixels.at(pixelIndex(u,v)) == 0)
+            for (int v = 1; v < m_image_height-1; ++v)
             {
-                traceAndTreshold(maxMagnitudes, binaryEdgePixels, u, v, thresholdLow);
+                auto dx = m_canny_xfiltered.at(pixelIndex(u, v));
+                auto dy = m_canny_yfiltered.at(pixelIndex(u, v));
+                int orientationSector = getOrientationSector(dx, dy);
+                auto mag = m_canny_gradient_magnitudes.at(pixelIndex(u,v));
+                if (isLocalMax(m_canny_gradient_magnitudes, u, v, orientationSector, thresholdLow))
+                {
+                    m_canny_max_magnitudes.at(pixelIndex(u,v)) = mag;
+                }
             }
         }
+        maxMagnitudeDirty = true;
+        std::cout << "local maxima\n";
     }
-    auto oldImageData = m_image_data;
-    m_image_data = binaryEdgePixels.data();
-    createTexture();
-    m_image_data = oldImageData;
-    resetImage();
+    if (maxMagnitudeDirty || m_high_threshold_dirty || m_low_threshold_dirty)
+    {
+        std::cout << "Regenerating binary edge pixels.\nThreshold low changed: " << m_low_threshold_dirty << " or threshold high changed: " << m_high_threshold_dirty
+        << " or max magnitude recomputed: " << maxMagnitudeDirty << std::endl;;
+        m_canny_binary_edge_pixels.assign(pixelCount, 0);
+        for (int u = 1; u < m_image_width-1; ++u)
+        {
+            for (int v = 1; v < m_image_height-1; ++v)
+            {
+                if (m_canny_max_magnitudes.at(pixelIndex(u,v)) >= thresholdHigh && m_canny_binary_edge_pixels.at(pixelIndex(u,v)) == 0)
+                {
+                    traceAndTreshold(m_canny_max_magnitudes, m_canny_binary_edge_pixels, u, v, thresholdLow);
+                }
+            }
+        }
+        std::cout << "end of recursion\n";
+        auto oldImageData = m_image_data;
+        m_image_data = m_canny_binary_edge_pixels.data();
+        createTexture();
+        std::cout << "createTexture called\n";
+        m_image_data = oldImageData;
+        std::cout<<"pointer reset\n";
+        m_image_dirty = false;
+        m_sigma_dirty = false;
+        m_low_threshold_dirty = false;
+        m_high_threshold_dirty = false;
+        std::cout<<"flags reset\n";
+        resetImage();
+        std::cout << "image reset.\n";
+    }
 }
 
 int CgImage::getOrientationSector(double dx, double dy) const
@@ -927,7 +960,7 @@ bool CgImage::LoadFromFile(const char* filename)
     
     storeOriginalImage();
     createTexture();
-    
+    m_image_dirty = true;
     return true;
 }
 

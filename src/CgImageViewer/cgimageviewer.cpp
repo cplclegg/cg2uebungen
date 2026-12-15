@@ -246,9 +246,18 @@ void CgImageViewer::createAufgabe4Tab()
         //my_image.gaussianFilter(1.4);
         my_image.filterImage(m_filter_coefficients, m_filter_horizontal, m_filter_vertical, EDGE_HANDLING_CONSTANT, true);
     }
-    ImGui::InputDouble("Sigma", &a4_sigma, 0.1, 1.0, "%.2f", 0);
-    ImGui::InputDouble("Threshold low", &a4_tlow, 0.1, 1.0, "%.2f", 0);
-    ImGui::InputDouble("Threshold high", &a4_thigh, 0.1, 1.0, "%.2f", 0);
+    if(ImGui::InputDouble("Sigma", &a4_sigma, 0.1, 1.0, "%.2f", 0))
+    {
+        my_image.setCannySigmaDirty();
+    }
+    if (ImGui::InputDouble("Threshold low", &a4_tlow, 0.1, 1.0, "%.2f", 0))
+    {
+        my_image.setCannyThreshLowDirty();
+    }
+    if (ImGui::InputDouble("Threshold high", &a4_thigh, 0.1, 1.0, "%.2f", 0))
+    {
+        my_image.setCannyThreshHighDirty();
+    }
 
     if (ImGui::Button("Canny Edge Detection"))
     {

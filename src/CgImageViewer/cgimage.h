@@ -52,6 +52,11 @@ public:
   // A4
   void cannyEdgeDetector(double sigma,  double thresholdLow, double thresholdHigh);
   void usmFilter(double sigma, double a);
+  void setCannySigmaDirty() { m_sigma_dirty = true; }
+  void setCannyThreshLowDirty() { m_low_threshold_dirty = true; }
+  void setCannyThreshHighDirty() { m_high_threshold_dirty = true; }
+
+
 
 private:
     
@@ -66,7 +71,18 @@ private:
   int m_orig_channels;
 
   std::vector<int> m_derivative_filter_results {};
-  std::vector<int> m_canny_magnitudes {};
+
+  std::vector<int> m_canny_gradient_magnitudes {};
+  std::vector<int> m_canny_max_magnitudes {};
+  std::vector<unsigned char> m_canny_binary_edge_pixels {};
+  std::vector<int> m_canny_xfiltered {};
+  std::vector<int> m_canny_yfiltered {};
+  bool m_image_dirty {true}; // set if: new pic loaded
+  bool m_sigma_dirty {true};       //
+  bool m_low_threshold_dirty {true};
+  bool m_high_threshold_dirty {true};
+
+
 private:
 
   // Simple helper function to convert unsigned char* into OpenGL Texture
