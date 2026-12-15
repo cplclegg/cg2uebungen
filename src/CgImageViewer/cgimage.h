@@ -38,7 +38,7 @@ public:
   void robustAutoContrast(float s_low, float s_high, float histogram[256]);
 
   // A3
-  void filterImage(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, int edgeHandling);
+  void filterImage(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, int edgeHandling, bool isDerivativeFilter = false);
   int kernelIndex(int x, int y, int w, int h)
   {
     assert(x<w && y<h);
@@ -64,6 +64,8 @@ private:
   int m_image_height;
   int m_channels;
   int m_orig_channels;
+
+  std::vector<int> m_derivative_filter_results {};
 private:
 
   // Simple helper function to convert unsigned char* into OpenGL Texture
@@ -74,11 +76,12 @@ private:
   void deleteOrigImage();
   [[nodiscard]] int pixelIndex(int x, int y) const;
   [[nodiscard]] int pixelIndex(int x, int y, int numberOfChannels) const;
+  void swapImageDataToDerivativeFilterResult();
 
   // Aufgabe 3
   void filterImageEdgeHandlingNone(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
   void filterImageEdgeHandlingZeroPad(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
-  void filterImageEdgeHandlingConstant(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
+  void filterImageEdgeHandlingConstant(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, bool isDerivativeFilter = false);
   void filterImageEdgeHandlingMirror(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
 
   // Aufgabe 4
