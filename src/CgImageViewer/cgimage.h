@@ -64,6 +64,8 @@ public:
   void displayHoughAccumulator();
   void chooseLinesVariantA(int aMin);
   void chooseLinesVariantB(int aMin);
+  void recursiveClusterResolution(int i, int j, std::vector<std::tuple<int, int, int>>& cluster);
+
   void displayHoughLines();
   void printLineParams();
 
@@ -98,6 +100,7 @@ private:
   int m_maxAccumulatorValue {};
   double m_a5_d0 {};
   double m_a5_dr {};
+  std::vector<std::vector<std::tuple<int, int, int>>> m_post_threshold_clusters {};
   std::vector<unsigned char> m_bresenham_image {};
 
 private:
