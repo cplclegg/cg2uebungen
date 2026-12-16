@@ -240,7 +240,7 @@ void CgImage::changeContrast(double factor, float targetArray[256])
     resetImage();
 }
 
-void CgImage::changeBrightnes(int value, float targetArray[256])
+void CgImage::changeBrightness(int value, float targetArray[256])
 {
     //convertImageToGreyScale();
     storeOriginalImage();
@@ -347,7 +347,7 @@ void CgImage::robustAutoContrast(float s_low, float s_high, float histogramArray
 //=================================== Aufgabe 3 ====================================
 //==================================================================================
 
-void CgImage::filterImage(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, int edgeHandling, bool isDerivativeFilter)
+void CgImage::filterImage(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, int edgeHandling, bool bidirectional, bool isDerivativeFilter)
 {
     switch (edgeHandling)
     {
@@ -365,7 +365,7 @@ void CgImage::filterImage(std::vector<int>& coefficients, int kernelWidth, int k
         break;
     case EDGE_HANDLING_CONSTANT:
         storeOriginalImage();
-        filterImageEdgeHandlingConstant(coefficients, kernelWidth, kernelHeight, isDerivativeFilter);
+        filterImageEdgeHandlingConstant(coefficients, kernelWidth, kernelHeight, bidirectional, isDerivativeFilter);
         createTexture();
         resetImage();
         break;
@@ -547,7 +547,7 @@ void CgImage::filterImageEdgeHandlingMirror(std::vector<int>& coefficients, int 
     free(old_image_data);
 }
 
-void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, bool isDerivativeFilter)
+void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, bool bidirectional, bool isDerivativeFilter)
 {
     std::cout << "Edge handling: constant\n";
     // M = rows, N = columns // K = kernel row side length, L = kernel column side length
@@ -566,7 +566,12 @@ void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, in
 
     size_t imageSize = m_image_height*m_image_width;
     unsigned char* outputImage {};
-    if (isDerivativeFilter) m_derivative_filter_results.resize(imageSize);
+    std::vector<int> transposedKernelPassDerivativeResult;
+    if (isDerivativeFilter)
+    {
+        m_derivative_filter_results.resize(imageSize);
+        if (bidirectional) transposedKernelPassDerivativeResult.resize(imageSize);
+    }
     else outputImage = new unsigned char[imageSize];
     for (int imageCol = 0; imageCol < m_image_width; ++imageCol)
     {
@@ -578,6 +583,7 @@ void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, in
             // calculate min row index: (row - L)
             // iterate over kernel col by row in nested loop
             int accumulator {0};
+            int transposedKernelAccumulator {0};
             for (int kernelCol = 0; kernelCol < kernelWidth; ++kernelCol)
             {
                 for (int kernelRow = 0; kernelRow < kernelHeight; ++kernelRow)
@@ -586,15 +592,33 @@ void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, in
                     int edgeHandlingY = std::clamp(imageRow+kernelRow-L, 0, m_image_height-1);
                     accumulator += m_image_data[pixelIndex(edgeHandlingX, edgeHandlingY)]
                                    * coefficients.at(kernelIndex(kernelCol, kernelRow, kernelWidth, kernelHeight));
+                    if (bidirectional)
+                    {
+                        transposedKernelAccumulator += m_image_data[pixelIndex(edgeHandlingX, edgeHandlingY)]
+                                       * coefficients.at(kernelIndex(kernelRow, kernelCol, kernelWidth, kernelHeight));
+                    }
                 }
             }
             //std::cout << " Accumulator value: " << accumulator;
-            if (isDerivativeFilter) m_derivative_filter_results[pixelIndex(imageCol, imageRow)] = (int)std::clamp(accumulator*weightingFactor, -127.0, 128.0);
+            if (isDerivativeFilter)
+            {
+                m_derivative_filter_results[pixelIndex(imageCol, imageRow)] = (int)std::clamp(accumulator*weightingFactor, -127.0, 128.0);
+                if (bidirectional)transposedKernelPassDerivativeResult[pixelIndex(imageCol, imageRow)] = transposedKernelAccumulator;
+            }
             else outputImage[pixelIndex(imageCol, imageRow)] = (unsigned char)std::clamp(accumulator*weightingFactor, 0.0, 255.0);
             //std::cout << ". weighting factor: " << weightingFactor << ". New Pixel Value: " << (int)(outputImage[pixelIndex(imageCol, imageRow)]) << std::endl;
         }
     }
-    if (isDerivativeFilter) swapImageDataToDerivativeFilterResult();
+    if (bidirectional)
+    {
+        for (int i = 0; i < imageSize; ++i)
+        {
+            int a = m_derivative_filter_results[i];
+            int b = transposedKernelPassDerivativeResult[i];
+            m_derivative_filter_results[i] = (int)std::sqrt(a*a + b*b);
+        }
+    }
+    if (isDerivativeFilter) swapImageDataToGradientMagnitudes();
     else
     {
         auto old_image_data = m_image_data;
@@ -603,7 +627,7 @@ void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, in
     }
 }
 
-void CgImage::swapImageDataToDerivativeFilterResult()
+void CgImage::swapImageDataToGradientMagnitudes()
 {
     for (int i = 0; i < m_derivative_filter_results.size(); ++i)
     {

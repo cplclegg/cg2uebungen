@@ -181,7 +181,7 @@ void CgImageViewer::createAufgabe2Tab()
     if (ImGui::SliderInt("Brightness", &a2_brightnessValue, -255, 255))
     {
         my_image.convertImageToGreyScale();
-        my_image.changeBrightnes(a2_brightnessValue, a2_histogram);
+        my_image.changeBrightness(a2_brightnessValue, a2_histogram);
     }
     if (ImGui::SliderInt("Bit depth", &a2_bitDepth, 1, 8))
     {
@@ -244,8 +244,10 @@ void CgImageViewer::createAufgabe4Tab()
     if (ImGui::Button("Kernel Edge Detection"))
     {
         //my_image.gaussianFilter(1.4);
-        my_image.filterImage(m_filter_coefficients, m_filter_horizontal, m_filter_vertical, EDGE_HANDLING_CONSTANT, true);
+        my_image.filterImage(m_filter_coefficients, m_filter_horizontal, m_filter_vertical, EDGE_HANDLING_CONSTANT, a4_showBidirectionalMagnitudes, true);
     }
+    ImGui::SameLine();
+    ImGui::Checkbox("2D Edge Detection with Magnitude render", &a4_showBidirectionalMagnitudes);
     if(ImGui::InputDouble("Sigma", &a4_sigma, 0.1, 1.0, "%.2f", 0))
     {
         my_image.setCannySigmaDirty();
