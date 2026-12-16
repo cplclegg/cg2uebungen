@@ -1029,6 +1029,30 @@ void CgImage::chooseLinesVariantA(int aMin) // NEED TO CHANGE THIS
     std::sort(m_hough_lines.begin(), m_hough_lines.end());
 }
 
+void CgImage::recursiveClusterResolution(int i, int j, std::vector<std::tuple<int, int, int>>& cluster) 
+{
+	if (i < 0 || j < 0 || i > m_accumulator_width-1 || j > m_accumulator_height)
+	{
+		return;
+	}
+	int& votes = m_hough_accumulator_straight_lines.at(kernelIndex(i,j,m,n))
+	if (votes == 0) 
+	{
+		return;
+	}
+	std::tuple<int, int, int> pixel {i, j, votes};
+	cluster.push_back(pixel);
+	votes = 0;
+	recursiveClusterResolution(i-1, j, cluster);  // l
+	recursiveClusterResolution(i+1, j, cluster);  // r
+	recursiveClusterResolution(i, j-i, cluster);  // t
+	recursiveClusterResolution(i, j+1, cluster);  // b
+	recursiveClusterResolution(i-1,j-1,cluster);  // tl
+	recursiveClusterResolution(i+1,j-1,cluster);  // tr
+	recursiveClusterResolution(i-1,j+1,cluster);  // bl
+	recursiveClusterResolution(i+1,j+1,cluster);  // br
+}
+
 void CgImage::chooseLinesVariantB(int aMin)
 {
     m_hough_lines.clear();
