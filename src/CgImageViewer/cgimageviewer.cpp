@@ -70,7 +70,7 @@ void CgImageViewer::createTestImageView()
         "../images/chess.png",
         "../images/desert.png",
         "../images/street2.jpg",
-        "../images/intersectingLines.png"
+        "../images/lines.png"
     };
     static int item_current = 0;
          
@@ -280,10 +280,19 @@ void CgImageViewer::createAufgabe4Tab()
 }
 void CgImageViewer::createAufgabe5Tab()
 {
-    if(ImGui::Button("Display hough array"))
+    if(ImGui::Button("Display hough accumulator (normalized)"))
     {
         my_image.houghAccumulatorStraightLine(1.4, 5.0, 15.0, 180, 1000, 50);
         my_image.displayHoughAccumulator();
+    }
+    ImGui::SliderInt("Threshold", &a5_threshold, 1, 100, "%.2f", 0);
+    if (ImGui::Button("Display detected lines with Variant A thresholding"))
+    {
+
+    }
+    if (ImGui::Button("Display detected lines with Variant B thresholding"))
+    {
+
     }
 }
 

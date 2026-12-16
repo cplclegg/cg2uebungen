@@ -6,6 +6,7 @@
 #include "stb_image.h"
 #include <iostream>
 #include <algorithm>
+#include <complex>
 #include <cstring>
 #include "HoughLine.h"
 #include "EdgeHandling.h"
@@ -1008,7 +1009,6 @@ void CgImage::houghAccumulatorStraightLine(double cannySigma, double cannyThresh
     {
         for (int j = 0; j < m_hough_accumulator_width; ++j)
         {
-            std::cout << "(i,j)=(" << i << "," << j << ")\n";
             auto a = m_hough_accumulator_straight_lines.at(kernelIndex(i,j,m,n));
             if (a > maxDiscardValue) //todo: add the check for isLocalMax!!!!!
             {
@@ -1029,21 +1029,15 @@ void CgImage::displayHoughAccumulator()
     m_image_width = m_hough_accumulator_width;
     m_image_height = m_hough_accumulator_height;
     int accumulatorSize = m_image_width * m_image_height;
-    auto oldAccumulator = m_hough_accumulator_straight_lines;
-    int minAccVal {0};
-    for (auto& x : m_hough_accumulator_straight_lines)
-    {
-
-    }
-    m_image_data = new unsigned char[accumulatorSize];
+    std::vector<unsigned char> normalizedAccumulator(accumulatorSize);
     for (int i = 0; i < accumulatorSize; ++i)
     {
-        m_image_data[i] = std::clamp(m_hough_accumulator_straight_lines[i], 0, 255);
+        normalizedAccumulator[i] = (unsigned char)(255.0*((double)m_hough_accumulator_straight_lines[i]/m_maxAccumulatorValue));
     }
+    m_image_data = normalizedAccumulator.data();
     createTexture();
     m_image_width = oldImageWidth;
     m_image_height = oldImageHeight;
-    delete[] m_image_data;
     m_image_data = oldImageData;
 }
 

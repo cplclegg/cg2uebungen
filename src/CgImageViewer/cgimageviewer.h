@@ -69,7 +69,7 @@ private:
     float a4_weight {2.1};
     bool a4_showBidirectionalMagnitudes {false};
     //variable and functions for Aufgabe 5
-
+    int a5_threshold {1};
 
 };
 
