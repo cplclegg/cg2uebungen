@@ -7,7 +7,7 @@
 #include <iostream>
 #include <algorithm>
 #include <cstring>
-
+#include "HoughLine.h"
 #include "EdgeHandling.h"
 CgImage::CgImage()
 {
@@ -83,7 +83,6 @@ void CgImage::convertImageToGreyScale()
     stbi_image_free(oldDataPointer);
     createTexture();
 }
-
 
 void CgImage::drawCross(int r, int g, int b, int linewidth)
 {
@@ -643,8 +642,6 @@ void CgImage::gaussianFilterImage(double sigma)
     resetImage();
 }
 
-
-
 void CgImage::gaussianFilter(double sigma)
 {
     int center =  static_cast<int>(std::ceil(3.0*sigma));
@@ -785,20 +782,24 @@ void CgImage::cannyEdgeDetector(double sigma,  double thresholdLow, double thres
             }
         }
         std::cout << "end of recursion\n";
-        auto oldImageData = m_image_data;
-        m_image_data = m_canny_binary_edge_pixels.data();
-        createTexture();
-        std::cout << "createTexture called\n";
-        m_image_data = oldImageData;
-        std::cout<<"pointer reset\n";
         m_image_dirty = false;
         m_sigma_dirty = false;
         m_low_threshold_dirty = false;
         m_high_threshold_dirty = false;
         std::cout<<"flags reset\n";
-        resetImage();
-        std::cout << "image reset.\n";
     }
+}
+
+void CgImage::displayCannyEdges()
+{
+    auto oldImageData = m_image_data;
+    m_image_data = m_canny_binary_edge_pixels.data();
+    createTexture();
+    std::cout << "createTexture called\n";
+    m_image_data = oldImageData;
+    std::cout<<"pointer reset\n";
+    resetImage();
+    std::cout << "image reset.\n";
 }
 
 int CgImage::getOrientationSector(double dx, double dy) const
@@ -818,6 +819,7 @@ int CgImage::getOrientationSector(double dx, double dy) const
     std::cout << "sector computation failed\n";
     return -1;
 }
+
 bool CgImage::isLocalMax(std::vector<int>& magnitudes, int col, int row, int direction, double thresholdLow)
 {
     int mC = magnitudes.at(pixelIndex(col, row));
@@ -846,6 +848,7 @@ bool CgImage::isLocalMax(std::vector<int>& magnitudes, int col, int row, int dir
     }
     return (mL <= mC) && (mC >= mR);
 }
+
 void CgImage::traceAndTreshold(std::vector<int>& maxMagnitude, std::vector<unsigned char>& binaryEdgePixels, int u0, int v0, double thresholdLow)
 {
     binaryEdgePixels.at(pixelIndex(u0, v0)) = 255;
@@ -919,6 +922,7 @@ std::vector<int> CgImage::filterHorizontal(const std::vector<int>& kernel) const
     }
     return result;
 }
+
 std::vector<int> CgImage::filterVertical(const std::vector<int>& kernel) const
 {
     size_t radius = kernel.size()/2;
@@ -949,7 +953,99 @@ std::vector<int> CgImage::filterVertical(const std::vector<int>& kernel) const
 //=================================== Aufgabe 5 ====================================
 //==================================================================================
 
+void CgImage::houghAccumulatorStraightLine(double cannySigma, double cannyThreshLow, double cannyThreshHigh, int angularSteps, int radialSteps, int aMin)
+{
+    // prepare canny binary edge pixels
+    cannyEdgeDetector(cannySigma, cannyThreshLow, cannyThreshHigh);
+    // setup
+    constexpr double pi = 3.141592653589793;
+    int& M = m_image_width;
+    int& N = m_image_height;
+    int& m = angularSteps;
+    m_hough_accumulator_width = m-1;
+    int& n = radialSteps;
+    m_hough_accumulator_height = n-1;
+    std::vector<unsigned char>& I = m_canny_binary_edge_pixels;
+    int xr = M/2;
+    int yr = N/2;
+    double d0 = pi/m;
+    double dr = std::sqrt(M*M + N*N)/n;
+    int j0 = n/2;
+    // variables for inside loop scope
+    double theta {};
+    double r {};
+    // create map A
+    int accumulatorSize = m_hough_accumulator_width*m_hough_accumulator_height;
+    m_hough_accumulator_straight_lines.resize(accumulatorSize);
+    m_hough_accumulator_straight_lines.assign(accumulatorSize, 0);
+    // accumulate
+    int maxAccumulatorValue {0};
+    std::cout << "Filling accumulator\n";
+    for (int u = 0; u < M; ++u)
+    {
+        for (int v = 0; v < N; ++v)
+        {
+            if (I.at(pixelIndex(u,v)) > 0)
+            {
+                int x = u-xr;
+                int y = v-yr;
+                for (int i = 0; i < m_hough_accumulator_width; ++i)
+                {
+                    theta = d0 * i;
+                    r = x*std::cos(theta) + y*std::sin(theta);
+                    int j = j0 + (int)(r/dr);
+                    int temp = ++m_hough_accumulator_straight_lines.at(kernelIndex(i,j,m_hough_accumulator_width,m_hough_accumulator_height));
+                    maxAccumulatorValue = std::max(temp, maxAccumulatorValue);
+                }
+            }
+        }
+    }
+    // extract lines
+    m_maxAccumulatorValue = maxAccumulatorValue;
+    int maxDiscardValue = maxAccumulatorValue * (aMin/100);
+    std::cout << "Max discarded value: " << maxAccumulatorValue << ". Discarding...\n";
+    for (int i = 0; i < m_hough_accumulator_width; ++i)
+    {
+        for (int j = 0; j < m_hough_accumulator_width; ++j)
+        {
+            std::cout << "(i,j)=(" << i << "," << j << ")\n";
+            auto a = m_hough_accumulator_straight_lines.at(kernelIndex(i,j,m,n));
+            if (a > maxDiscardValue) //todo: add the check for isLocalMax!!!!!
+            {
+                m_hough_lines.emplace_back(i*d0, (j-j0)*dr, a);
+            }
+        }
+    }
+    std::cout << "Sorting lines...\n";
+    std::sort(m_hough_lines.begin(), m_hough_lines.end());
 
+}
+
+void CgImage::displayHoughAccumulator()
+{
+    auto oldImageWidth = m_image_width;
+    auto oldImageHeight = m_image_height;
+    auto oldImageData = m_image_data;
+    m_image_width = m_hough_accumulator_width;
+    m_image_height = m_hough_accumulator_height;
+    int accumulatorSize = m_image_width * m_image_height;
+    auto oldAccumulator = m_hough_accumulator_straight_lines;
+    int minAccVal {0};
+    for (auto& x : m_hough_accumulator_straight_lines)
+    {
+
+    }
+    m_image_data = new unsigned char[accumulatorSize];
+    for (int i = 0; i < accumulatorSize; ++i)
+    {
+        m_image_data[i] = std::clamp(m_hough_accumulator_straight_lines[i], 0, 255);
+    }
+    createTexture();
+    m_image_width = oldImageWidth;
+    m_image_height = oldImageHeight;
+    delete[] m_image_data;
+    m_image_data = oldImageData;
+}
 
 //==================================================================================
 //==================================== Helpers =====================================

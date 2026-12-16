@@ -5,6 +5,7 @@
 #include <GLFW/glfw3.h>
 
 #include "EdgeHandling.h"
+#include "HoughLine.h"
 #include "imgui.h"
 
 class CgImage
@@ -41,7 +42,8 @@ public:
   void filterImage(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, int edgeHandling, bool bidirectional = false, bool isDerivativeFilter = false);
   int kernelIndex(int x, int y, int w, int h)
   {
-    assert(x<w && y<h);
+    assert(x<w);
+    assert(y<h);
     return y * w + x;
   }
   void gaussianFilterImage(double sigma);
@@ -55,8 +57,12 @@ public:
   void setCannySigmaDirty() { m_sigma_dirty = true; }
   void setCannyThreshLowDirty() { m_low_threshold_dirty = true; }
   void setCannyThreshHighDirty() { m_high_threshold_dirty = true; }
+  void displayCannyEdges();
 
-
+  // A5
+  void houghAccumulatorStraightLine(double cannySigma, double cannyThreshLow, double cannyThreshHigh, int angularSteps, int radialSteps, int aMin);
+  void displayHoughAccumulator();
+  void displayHoughLines();
 
 private:
     
@@ -82,6 +88,11 @@ private:
   bool m_low_threshold_dirty {true};
   bool m_high_threshold_dirty {true};
 
+  std::vector<int> m_hough_accumulator_straight_lines {};
+  int m_hough_accumulator_width {};
+  int m_hough_accumulator_height {};
+  std::vector<HoughLine> m_hough_lines {};
+  int m_maxAccumulatorValue {};
 
 private:
 

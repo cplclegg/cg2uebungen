@@ -69,7 +69,8 @@ void CgImageViewer::createTestImageView()
         "../images/Lena.png",
         "../images/chess.png",
         "../images/desert.png",
-        "../images/street2.jpg"
+        "../images/street2.jpg",
+        "../images/intersectingLines.png"
     };
     static int item_current = 0;
          
@@ -264,6 +265,7 @@ void CgImageViewer::createAufgabe4Tab()
     if (ImGui::Button("Canny Edge Detection"))
     {
         my_image.cannyEdgeDetector(a4_sigma, a4_tlow, a4_thigh);
+        my_image.displayCannyEdges();
     }
     ImGui::InputDouble("USM-Sigma", &a4_2b_sigma, 0.1, 1.0, "%.2f", 0);
     ImGui::SliderFloat("Weight", &a4_weight, 0.2, 4.0, "%.2f", 0);
@@ -278,7 +280,11 @@ void CgImageViewer::createAufgabe4Tab()
 }
 void CgImageViewer::createAufgabe5Tab()
 {
-    ImGui::Text("Das ist der Tab für Aufgabe 5!\nadd whatever you need");
+    if(ImGui::Button("Display hough array"))
+    {
+        my_image.houghAccumulatorStraightLine(1.4, 5.0, 15.0, 180, 1000, 50);
+        my_image.displayHoughAccumulator();
+    }
 }
 
 void CgImageViewer::drawTable(int c, int r)
