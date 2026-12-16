@@ -1134,7 +1134,29 @@ void CgImage::displayHoughLines()
 
 void CgImage::bresenhamLines(std::vector<unsigned char>& out, int x1, int y1, int x2, int y2)
 {
-
+    int dx = std::abs(x2 - x1);
+    int dy = -std::abs(y2 - y1);
+    int sx = x1 < x2 ? 1 : -1;
+    int sy = y1 < y2 ? 1 : -1;
+    int error = dx + dy;
+    int u = x1;
+    int v = y1;
+    while (true)
+    {
+        m_bresenham_image.at(pixelIndex(u,v)) = 255;
+        if (u == x2 && v == y2) break;
+        int e2 = 2*error;
+        if (e2 >= dy)
+        {
+            error += dy;
+            u += sx;
+        }
+        if (e2 <= dx) 
+        {
+            error += dx;
+            v += sy;
+        }
+    }
 }
 
 void CgImage::printLineParams()
