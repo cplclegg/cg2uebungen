@@ -1093,9 +1093,11 @@ void CgImage::displayHoughLines()
     constexpr double epsilon = 0.00001;
     int size = m_image_width*m_image_height;
     m_bresenham_image.assign(size, 0);
-    std::vector<std::pair<double, double>> candidates;
+
     for (auto& l : m_hough_lines)
     {
+        std::vector<std::pair<double, double>> candidates {};
+        std::vector<std::pair<int, int>> endpoints {};
         double c = std::cos(l.theta);
         double s = std::sin(l.theta);
         double r = l.r + (m_image_width/2)*c + (m_image_height/2)*s;
@@ -1109,16 +1111,15 @@ void CgImage::displayHoughLines()
             candidates.emplace_back(r/c, 0);
             candidates.emplace_back((r - (m_image_height-1) * s) / c, m_image_height-1);
         }
-    }
-    std::vector<std::pair<int, int>> endpoints {};
-    for (auto& p : candidates)
-    {
-        endpoints.clear();
-        double x = std::get<0>(p);
-        double y = std::get<1>(p);
-        if (x >= 0 && x <= m_image_width-1 && y >= 0 && y <= m_image_height-1)
+            
+        for (auto& p : candidates)
         {
-            endpoints.emplace_back(std::round(x), std::round(y));
+            double x = std::get<0>(p);
+            double y = std::get<1>(p);
+            if (x >= 0 && x <= m_image_width-1 && y >= 0 && y <= m_image_height-1)
+            {
+                endpoints.emplace_back(std::round(x), std::round(y));
+            }
         }
         if (endpoints.size() == 2)
         {
@@ -1128,6 +1129,7 @@ void CgImage::displayHoughLines()
             auto y2 = std::get<1>(endpoints.at(1));
             bresenhamLines(m_bresenham_image, x1, y1, x2, y2);
         }
+    }
 }
 
 void CgImage::bresenhamLines(std::vector<unsigned char>& out, int x1, int y1, int x2, int y2)
