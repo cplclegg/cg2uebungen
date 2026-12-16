@@ -963,9 +963,9 @@ void CgImage::houghAccumulatorStraightLine(double cannySigma, double cannyThresh
     int& M = m_image_width;
     int& N = m_image_height;
     int& m = angularSteps;
-    m_hough_accumulator_width = m-1;
+    m_hough_accumulator_width = m;
     int& n = radialSteps;
-    m_hough_accumulator_height = n-1;
+    m_hough_accumulator_height = n;
     std::vector<unsigned char>& I = m_canny_binary_edge_pixels;
     int xr = M/2;
     int yr = N/2;
@@ -994,31 +994,78 @@ void CgImage::houghAccumulatorStraightLine(double cannySigma, double cannyThresh
                 {
                     theta = d0 * i;
                     r = x*std::cos(theta) + y*std::sin(theta);
-                    int j = j0 + (int)(r/dr);
+                    int j = j0 +(int)std::round(r/dr);
                     int temp = ++m_hough_accumulator_straight_lines.at(kernelIndex(i,j,m_hough_accumulator_width,m_hough_accumulator_height));
                     maxAccumulatorValue = std::max(temp, maxAccumulatorValue);
                 }
             }
         }
     }
-    // extract lines
     m_maxAccumulatorValue = maxAccumulatorValue;
-    int maxDiscardValue = maxAccumulatorValue * (aMin/100);
-    std::cout << "Max discarded value: " << maxAccumulatorValue << ". Discarding...\n";
+    m_a5_d0 = d0;
+    m_a5_dr = dr;
+}
+
+void CgImage::chooseLinesVariantA(int aMin) // NEED TO CHANGE THIS
+{
+    m_hough_lines.clear();
+    double maxDiscardValue = m_maxAccumulatorValue * (aMin/100.0);
+    auto m = m_hough_accumulator_width;
+    auto n = m_hough_accumulator_height;
+    int j0 = n/2;
+    std::cout << "Max discarded value: " << m_maxAccumulatorValue << ". Discarding...\n";
     for (int i = 0; i < m_hough_accumulator_width; ++i)
     {
-        for (int j = 0; j < m_hough_accumulator_width; ++j)
+        for (int j = 0; j < m_hough_accumulator_height; ++j)
         {
             auto a = m_hough_accumulator_straight_lines.at(kernelIndex(i,j,m,n));
-            if (a > maxDiscardValue) //todo: add the check for isLocalMax!!!!!
+            if (a > maxDiscardValue)
             {
-                m_hough_lines.emplace_back(i*d0, (j-j0)*dr, a);
+                m_hough_lines.emplace_back(i*m_a5_d0, (j - j0)*m_a5_dr, a);
             }
         }
     }
     std::cout << "Sorting lines...\n";
     std::sort(m_hough_lines.begin(), m_hough_lines.end());
+}
 
+void CgImage::chooseLinesVariantB(int aMin)
+{
+    m_hough_lines.clear();
+    double maxDiscardValue = m_maxAccumulatorValue * (aMin/100.0);
+    auto m = m_hough_accumulator_width;
+    auto n = m_hough_accumulator_height;
+    int j0 = n/2;
+    std::cout << "Max discarded value: " << maxDiscardValue << ". Discarding...\n";
+    for (int i = 1; i < m_hough_accumulator_width-1; ++i)
+    {
+        for (int j = 1; j < m_hough_accumulator_height-1; ++j)
+        {
+            auto a = m_hough_accumulator_straight_lines.at(kernelIndex(i,j,m,n));
+            if (a > maxDiscardValue && isLocalMaximum(m_hough_accumulator_straight_lines, i, j))
+            {
+                m_hough_lines.emplace_back(i*m_a5_d0, (j - j0)*m_a5_dr, a);
+            }
+        }
+    }
+    std::cout << "Sorting lines...\n";
+    std::sort(m_hough_lines.begin(), m_hough_lines.end());
+}
+
+bool CgImage::isLocalMaximum(std::vector<int>& A, int i, int j)
+{
+    int m = m_hough_accumulator_width;
+    int n = m_hough_accumulator_height;
+    int c = A.at(kernelIndex(i,j,m,n));
+    int l = A.at(kernelIndex(i-1, j,m,n));
+    int r = A.at(kernelIndex(i+1,j,m,n));
+    int t = A.at(kernelIndex(i,j-1,m,n));
+    int b = A.at(kernelIndex(i,j+1,m,n));
+    int tl=A.at(kernelIndex(i-1,j-1,m,n));
+    int bl=A.at(kernelIndex(i-1,j+1,m,n));
+    int tr=A.at(kernelIndex(i+1,j-1,m,n));
+    int br=A.at(kernelIndex(i+1,j+1,m,n));
+    return (c>l && c>r && c>t && c>b && c>tl && c>tr && c>bl && c>br);
 }
 
 void CgImage::displayHoughAccumulator()
@@ -1039,6 +1086,57 @@ void CgImage::displayHoughAccumulator()
     m_image_width = oldImageWidth;
     m_image_height = oldImageHeight;
     m_image_data = oldImageData;
+}
+
+void CgImage::displayHoughLines()
+{
+    constexpr double epsilon = 0.00001;
+    m_bresenham_image.clear();
+    int size = m_image_width*m_image_height;
+    m_bresenham_image.resize(size);
+    m_bresenham_image.assign(size, 0);
+    std::vector<std::pair<double, double>> candidates;
+    for (auto& l : m_hough_lines)
+    {
+        double c = std::cos(l.theta);
+        double s = std::sin(l.theta);
+        if (std::abs(s) > epsilon)
+        {
+            candidates.emplace_back(0, l.r/s);
+            candidates.emplace_back(m_image_width-1, (l.r-(m_image_width-1)*c)/s);
+        }
+        if (std::abs(c) > epsilon)
+        {
+            candidates.emplace_back(l.r/c, 0);
+            candidates.emplace_back((l.r - (m_image_height-1) * s) / c, m_image_height-1);
+        }
+    }
+    std::vector<std::pair<int, int>> endpoints {};
+    for (auto& p : candidates)
+    {
+        double x = std::get<0>(p);
+        double y = std::get<1>(p);
+        if (x >= 0 && x <= m_image_width-1 && y >= 0 && y <= m_image_height-1)
+        {
+            endpoints.emplace_back(std::round(x), std::round(y));
+        }
+    }
+    std::cout << "number of endpoints: " << endpoints.size() << std::endl;
+}
+
+void CgImage::bresenhamLines(std::vector<unsigned char>& out, int x1, int y1, int x2, int y2)
+{
+
+}
+
+void CgImage::printLineParams()
+{
+    std::cout << "-----------------------\n";
+    for (auto& l : m_hough_lines)
+    {
+        std::cout << "Line: Theta=" << l.theta << " rho=" << l.r << " a=" << l.a << std::endl;
+    }
+    std::cout << "-----------------------\n";
 }
 
 //==================================================================================

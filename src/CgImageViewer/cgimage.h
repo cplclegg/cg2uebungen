@@ -62,7 +62,10 @@ public:
   // A5
   void houghAccumulatorStraightLine(double cannySigma, double cannyThreshLow, double cannyThreshHigh, int angularSteps, int radialSteps, int aMin);
   void displayHoughAccumulator();
+  void chooseLinesVariantA(int aMin);
+  void chooseLinesVariantB(int aMin);
   void displayHoughLines();
+  void printLineParams();
 
 private:
     
@@ -93,6 +96,9 @@ private:
   int m_hough_accumulator_height {};
   std::vector<HoughLine> m_hough_lines {};
   int m_maxAccumulatorValue {};
+  double m_a5_d0 {};
+  double m_a5_dr {};
+  std::vector<unsigned char> m_bresenham_image {};
 
 private:
 
@@ -119,7 +125,9 @@ private:
   [[nodiscard]] bool isLocalMax(std::vector<int>& magnitudes, int col, int row, int direction, double thresholdLow);
   void traceAndTreshold(std::vector<int>& maxMagnitude, std::vector<unsigned char>& binaryEdgePixels, int u0, int v0, double thresholdLow);
 
-
+  // Aufgabe 5
+  bool isLocalMaximum(std::vector<int>& A, int i, int j);
+  void bresenhamLines(std::vector<unsigned char>& out, int x1, int y1, int x2, int y2);
 
 };
 

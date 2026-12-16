@@ -285,13 +285,20 @@ void CgImageViewer::createAufgabe5Tab()
         my_image.houghAccumulatorStraightLine(1.4, 5.0, 15.0, 180, 1000, 50);
         my_image.displayHoughAccumulator();
     }
-    ImGui::SliderInt("Threshold", &a5_threshold, 1, 100, "%.2f", 0);
+    ImGui::SliderInt("Relative threshold %", &a5_threshold, 1, 100, "%d", 0);
     if (ImGui::Button("Display detected lines with Variant A thresholding"))
     {
-
+        my_image.houghAccumulatorStraightLine(1.4, 5.0, 15.0, 180, 1000, 50);
+        my_image.chooseLinesVariantA(a5_threshold);
+        my_image.printLineParams();
+        my_image.displayHoughLines();
     }
     if (ImGui::Button("Display detected lines with Variant B thresholding"))
     {
+        my_image.houghAccumulatorStraightLine(1.4, 5.0, 15.0, 180, 1000, 50);
+        my_image.chooseLinesVariantB(a5_threshold);
+        my_image.printLineParams();
+        my_image.displayHoughLines();
 
     }
 }
