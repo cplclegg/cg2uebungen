@@ -243,15 +243,35 @@ void CgImageViewer::createAufgabe4Tab()
     drawTable(m_filter_horizontal, m_filter_vertical);
     if (ImGui::Button("Kernel Edge Detection"))
     {
-        my_image.filterImage(m_filter_coefficients, m_filter_horizontal, m_filter_vertical, EDGE_HANDLING_CONSTANT);
+        //my_image.gaussianFilter(1.4);
+        my_image.filterImage(m_filter_coefficients, m_filter_horizontal, m_filter_vertical, EDGE_HANDLING_CONSTANT, true);
     }
-    ImGui::InputDouble("Sigma", &a4_sigma, 0.1, 1.0, "%.2f", 0);
-    ImGui::InputDouble("Threshold low", &a4_tlow, 0.1, 1.0, "%.2f", 0);
-    ImGui::InputDouble("Threshold high", &a4_thigh, 0.1, 1.0, "%.2f", 0);
+    if(ImGui::InputDouble("Sigma", &a4_sigma, 0.1, 1.0, "%.2f", 0))
+    {
+        my_image.setCannySigmaDirty();
+    }
+    if (ImGui::InputDouble("Threshold low", &a4_tlow, 0.1, 1.0, "%.2f", 0))
+    {
+        my_image.setCannyThreshLowDirty();
+    }
+    if (ImGui::InputDouble("Threshold high", &a4_thigh, 0.1, 1.0, "%.2f", 0))
+    {
+        my_image.setCannyThreshHighDirty();
+    }
 
     if (ImGui::Button("Canny Edge Detection"))
     {
         my_image.cannyEdgeDetector(a4_sigma, a4_tlow, a4_thigh);
+    }
+    ImGui::InputDouble("USM-Sigma", &a4_2b_sigma, 0.1, 1.0, "%.2f", 0);
+    ImGui::SliderFloat("Weight", &a4_weight, 0.2, 4.0, "%.2f", 0);
+    if (ImGui::Button("USM-Filter"))
+    {
+        my_image.usmFilter(a4_2b_sigma, a4_weight);
+    }
+    if (ImGui::Button("Reset image"))
+    {
+        my_image.resetToOriginal();
     }
 }
 void CgImageViewer::createAufgabe5Tab()

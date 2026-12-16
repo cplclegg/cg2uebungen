@@ -38,7 +38,7 @@ public:
   void robustAutoContrast(float s_low, float s_high, float histogram[256]);
 
   // A3
-  void filterImage(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, int edgeHandling);
+  void filterImage(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, int edgeHandling, bool isDerivativeFilter = false);
   int kernelIndex(int x, int y, int w, int h)
   {
     assert(x<w && y<h);
@@ -47,9 +47,15 @@ public:
   void gaussianFilterImage(double sigma);
 
   void resetToOriginal();
+  void gaussianFilter(double sigma);
 
   // A4
   void cannyEdgeDetector(double sigma,  double thresholdLow, double thresholdHigh);
+  void usmFilter(double sigma, double a);
+  void setCannySigmaDirty() { m_sigma_dirty = true; }
+  void setCannyThreshLowDirty() { m_low_threshold_dirty = true; }
+  void setCannyThreshHighDirty() { m_high_threshold_dirty = true; }
+
 
 
 private:
@@ -63,6 +69,20 @@ private:
   int m_image_height;
   int m_channels;
   int m_orig_channels;
+
+  std::vector<int> m_derivative_filter_results {};
+
+  std::vector<int> m_canny_gradient_magnitudes {};
+  std::vector<int> m_canny_max_magnitudes {};
+  std::vector<unsigned char> m_canny_binary_edge_pixels {};
+  std::vector<int> m_canny_xfiltered {};
+  std::vector<int> m_canny_yfiltered {};
+  bool m_image_dirty {true}; // set if: new pic loaded
+  bool m_sigma_dirty {true};       //
+  bool m_low_threshold_dirty {true};
+  bool m_high_threshold_dirty {true};
+
+
 private:
 
   // Simple helper function to convert unsigned char* into OpenGL Texture
@@ -73,20 +93,21 @@ private:
   void deleteOrigImage();
   [[nodiscard]] int pixelIndex(int x, int y) const;
   [[nodiscard]] int pixelIndex(int x, int y, int numberOfChannels) const;
+  void swapImageDataToDerivativeFilterResult();
 
   // Aufgabe 3
   void filterImageEdgeHandlingNone(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
   void filterImageEdgeHandlingZeroPad(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
-  void filterImageEdgeHandlingConstant(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
+  void filterImageEdgeHandlingConstant(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, bool isDerivativeFilter = false);
   void filterImageEdgeHandlingMirror(std::vector<int>& coefficients, int kernelWidth, int kernelHeight);
-  void gaussianFilter(double sigma);
 
   // Aufgabe 4
-  [[nodiscard]] std::vector<double> filterHorizontal(const std::vector<double>& kernel) const;
-  [[nodiscard]] std::vector<double> filterVertical(const std::vector<double>& kernel) const;
+  [[nodiscard]] std::vector<int> filterHorizontal(const std::vector<int>& kernel) const;
+  [[nodiscard]] std::vector<int> filterVertical(const std::vector<int>& kernel) const;
   [[nodiscard]] int getOrientationSector(double dx, double dy) const;
-  [[nodiscard]] bool isLocalMax(std::vector<double> magnitudes, int col, int row, int direction, double thresholdLow);
-  void traceAndTreshold(std::vector<double>& maxMagnitude, std::vector<unsigned char>& binaryEdgePixels, int u0, int v0, double thresholdLow);
+  [[nodiscard]] bool isLocalMax(std::vector<int>& magnitudes, int col, int row, int direction, double thresholdLow);
+  void traceAndTreshold(std::vector<int>& maxMagnitude, std::vector<unsigned char>& binaryEdgePixels, int u0, int v0, double thresholdLow);
+
 
 
 };

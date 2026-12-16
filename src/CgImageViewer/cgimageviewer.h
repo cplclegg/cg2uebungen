@@ -64,7 +64,8 @@ private:
     double a4_sigma {1.4};
     double a4_tlow {5.0};
     double a4_thigh {15.0};
-
+    double a4_2b_sigma {1.4};
+    float a4_weight {2.1};
     //variable and functions for Aufgabe 5
 
 

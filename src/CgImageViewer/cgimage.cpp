@@ -6,6 +6,7 @@
 #include "stb_image.h"
 #include <iostream>
 #include <algorithm>
+#include <cstring>
 
 #include "EdgeHandling.h"
 CgImage::CgImage()
@@ -346,7 +347,7 @@ void CgImage::robustAutoContrast(float s_low, float s_high, float histogramArray
 //=================================== Aufgabe 3 ====================================
 //==================================================================================
 
-void CgImage::filterImage(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, int edgeHandling)
+void CgImage::filterImage(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, int edgeHandling, bool isDerivativeFilter)
 {
     switch (edgeHandling)
     {
@@ -364,7 +365,7 @@ void CgImage::filterImage(std::vector<int>& coefficients, int kernelWidth, int k
         break;
     case EDGE_HANDLING_CONSTANT:
         storeOriginalImage();
-        filterImageEdgeHandlingConstant(coefficients, kernelWidth, kernelHeight);
+        filterImageEdgeHandlingConstant(coefficients, kernelWidth, kernelHeight, isDerivativeFilter);
         createTexture();
         resetImage();
         break;
@@ -546,7 +547,7 @@ void CgImage::filterImageEdgeHandlingMirror(std::vector<int>& coefficients, int 
     free(old_image_data);
 }
 
-void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, int kernelWidth, int kernelHeight)
+void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, int kernelWidth, int kernelHeight, bool isDerivativeFilter)
 {
     std::cout << "Edge handling: constant\n";
     // M = rows, N = columns // K = kernel row side length, L = kernel column side length
@@ -556,15 +557,17 @@ void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, in
     size_t numberOfCoefficients = coefficients.size();
     for (size_t i = 0; i < numberOfCoefficients; ++i)
     {
-        sumOfCoefficients += coefficients.at(i);
+        sumOfCoefficients += std::abs(coefficients.at(i));
     }
-    double weightingFactor {1.0};
+    double weightingFactor {};
     if (sumOfCoefficients != 0) weightingFactor = 1.0/static_cast<double>(sumOfCoefficients);
 
-    // set up output image
+    // set up output
 
     size_t imageSize = m_image_height*m_image_width;
-    auto outputImage = new unsigned char[imageSize];
+    unsigned char* outputImage {};
+    if (isDerivativeFilter) m_derivative_filter_results.resize(imageSize);
+    else outputImage = new unsigned char[imageSize];
     for (int imageCol = 0; imageCol < m_image_width; ++imageCol)
     {
         for (int imageRow = 0; imageRow < m_image_height; ++imageRow)
@@ -586,14 +589,26 @@ void CgImage::filterImageEdgeHandlingConstant(std::vector<int>& coefficients, in
                 }
             }
             //std::cout << " Accumulator value: " << accumulator;
-            outputImage[pixelIndex(imageCol, imageRow)] = (unsigned char)std::clamp(accumulator*weightingFactor, 0.0, 255.0);
+            if (isDerivativeFilter) m_derivative_filter_results[pixelIndex(imageCol, imageRow)] = (int)std::clamp(accumulator*weightingFactor, -127.0, 128.0);
+            else outputImage[pixelIndex(imageCol, imageRow)] = (unsigned char)std::clamp(accumulator*weightingFactor, 0.0, 255.0);
             //std::cout << ". weighting factor: " << weightingFactor << ". New Pixel Value: " << (int)(outputImage[pixelIndex(imageCol, imageRow)]) << std::endl;
         }
-
     }
-    auto old_image_data = m_image_data;
-    m_image_data = outputImage;
-    free(old_image_data);
+    if (isDerivativeFilter) swapImageDataToDerivativeFilterResult();
+    else
+    {
+        auto old_image_data = m_image_data;
+        m_image_data = outputImage;
+        free(old_image_data);
+    }
+}
+
+void CgImage::swapImageDataToDerivativeFilterResult()
+{
+    for (int i = 0; i < m_derivative_filter_results.size(); ++i)
+    {
+        m_image_data[i] = (unsigned char)std::clamp(m_derivative_filter_results[i]+127, 0, 255);
+    }
 }
 
 void CgImage::gaussianFilterImage(double sigma)
@@ -603,6 +618,8 @@ void CgImage::gaussianFilterImage(double sigma)
     createTexture();
     resetImage();
 }
+
+
 
 void CgImage::gaussianFilter(double sigma)
 {
@@ -672,60 +689,92 @@ void CgImage::resetToOriginal()
 void CgImage::cannyEdgeDetector(double sigma,  double thresholdLow, double thresholdHigh)
 {
     std::cout << "Canny edge detection\n";
-    storeOriginalImage();
+    if (!(m_image_dirty || m_sigma_dirty || m_low_threshold_dirty || m_high_threshold_dirty))
+    {
+        std::cout << "Nothing to do.\n";
+        return;
+    };
+    // everything depend on sigma.
+    bool magnitudesDirty {false};
+    bool maxMagnitudeDirty {false};
     auto pixelCount = m_image_width*m_image_height;
-    gaussianFilter(sigma);
-    std::vector<double> gradientKernel {-0.5, 0.0, 0.5};
-    auto gradientX = filterHorizontal(gradientKernel);
-    auto gradientY = filterVertical(gradientKernel);
-    std::vector<double> gradientMagnitudes(pixelCount);
-    std::vector<double> maxMagnitudes(pixelCount);
-    maxMagnitudes.assign(pixelCount, 0.0);
-    std::vector<unsigned char> binaryEdgePixels (pixelCount);
-    binaryEdgePixels.assign(pixelCount, 0);
-    std::cout << "prep done\n";
-    for (int col = 0; col < m_image_width; ++col)
+
+    if (m_image_dirty || m_sigma_dirty)
     {
-        for (int row = 0; row < m_image_height; ++row)
+        storeOriginalImage();
+        gaussianFilter(sigma);
+        std::vector gradientKernel {-1, 0, 1};
+        m_canny_xfiltered = filterHorizontal(gradientKernel);
+        m_canny_yfiltered = filterVertical(gradientKernel);
+        m_canny_gradient_magnitudes.resize(pixelCount);
+        m_canny_max_magnitudes.resize(pixelCount);
+        m_canny_max_magnitudes.assign(pixelCount, 0.0);
+        m_canny_binary_edge_pixels.resize(pixelCount);
+        m_canny_binary_edge_pixels.assign(pixelCount, 0);
+        std::cout << "prep done\n";
+        for (int col = 0; col < m_image_width; ++col)
         {
-            double xGradSquared = gradientX[pixelIndex(col, row)] * gradientX[pixelIndex(col, row)];
-            double yGradSquared = gradientY[pixelIndex(col, row)] * gradientY[pixelIndex(col, row)];
-            gradientMagnitudes[pixelIndex(col, row)] = std::sqrt(xGradSquared+yGradSquared);
-            //std::cout << "Gradient magnitude at uv(" << col << "," << row << "): " << gradientMagnitudes[pixelIndex(col, row)] << std::endl;;
-        }
-    }
-    std::cout << "magnitudes done\n";
-    for (int u = 1; u < m_image_width-1; ++u)
-    {
-        for (int v = 1; v < m_image_height-1; ++v)
-        {
-            auto dx = gradientX.at(pixelIndex(u, v));
-            auto dy = gradientY.at(pixelIndex(u, v));
-            int orientationSector = getOrientationSector(dx, dy);
-            auto mag = gradientMagnitudes.at(pixelIndex(u,v));
-            if (isLocalMax(gradientMagnitudes, u, v, orientationSector, thresholdLow))
+            for (int row = 0; row < m_image_height; ++row)
             {
-                maxMagnitudes.at(pixelIndex(u,v)) = mag;
+                double xGradSquared = m_canny_xfiltered[pixelIndex(col, row)] * m_canny_xfiltered[pixelIndex(col, row)];
+                double yGradSquared = m_canny_yfiltered[pixelIndex(col, row)] * m_canny_yfiltered[pixelIndex(col, row)];
+                m_canny_gradient_magnitudes[pixelIndex(col, row)] = std::sqrt(xGradSquared+yGradSquared);
+                //std::cout << "Gradient magnitude at uv(" << col << "," << row << "): " << gradientMagnitudes[pixelIndex(col, row)] << std::endl;;
             }
         }
+        magnitudesDirty = true;
+        std::cout << "magnitudes done\n";
     }
-    std::cout << "local maxima\n";
-    for (int u = 1; u < m_image_width-1; ++u)
+    if (m_low_threshold_dirty || magnitudesDirty)
     {
-        for (int v = 1; v < m_image_height-1; ++v)
+        std::cout << "Threshold low changed: " << m_low_threshold_dirty << " or magnitude recomputed: " << magnitudesDirty << std::endl;;
+        for (int u = 1; u < m_image_width-1; ++u)
         {
-            std::cout << "inner loop (u,v)=(" << u << "," << v << ")\n";
-            if (maxMagnitudes.at(pixelIndex(u,v)) >= thresholdHigh && binaryEdgePixels.at(pixelIndex(u,v)) == 0)
+            for (int v = 1; v < m_image_height-1; ++v)
             {
-                traceAndTreshold(maxMagnitudes, binaryEdgePixels, u, v, thresholdLow);
+                auto dx = m_canny_xfiltered.at(pixelIndex(u, v));
+                auto dy = m_canny_yfiltered.at(pixelIndex(u, v));
+                int orientationSector = getOrientationSector(dx, dy);
+                auto mag = m_canny_gradient_magnitudes.at(pixelIndex(u,v));
+                if (isLocalMax(m_canny_gradient_magnitudes, u, v, orientationSector, thresholdLow))
+                {
+                    m_canny_max_magnitudes.at(pixelIndex(u,v)) = mag;
+                }
             }
         }
+        maxMagnitudeDirty = true;
+        std::cout << "local maxima\n";
     }
-    auto oldImageData = m_image_data;
-    m_image_data = binaryEdgePixels.data();
-    createTexture();
-    m_image_data = oldImageData;
-    resetImage();
+    if (maxMagnitudeDirty || m_high_threshold_dirty || m_low_threshold_dirty)
+    {
+        std::cout << "Regenerating binary edge pixels.\nThreshold low changed: " << m_low_threshold_dirty << " or threshold high changed: " << m_high_threshold_dirty
+        << " or max magnitude recomputed: " << maxMagnitudeDirty << std::endl;;
+        m_canny_binary_edge_pixels.assign(pixelCount, 0);
+        for (int u = 1; u < m_image_width-1; ++u)
+        {
+            for (int v = 1; v < m_image_height-1; ++v)
+            {
+                if (m_canny_max_magnitudes.at(pixelIndex(u,v)) >= thresholdHigh && m_canny_binary_edge_pixels.at(pixelIndex(u,v)) == 0)
+                {
+                    traceAndTreshold(m_canny_max_magnitudes, m_canny_binary_edge_pixels, u, v, thresholdLow);
+                }
+            }
+        }
+        std::cout << "end of recursion\n";
+        auto oldImageData = m_image_data;
+        m_image_data = m_canny_binary_edge_pixels.data();
+        createTexture();
+        std::cout << "createTexture called\n";
+        m_image_data = oldImageData;
+        std::cout<<"pointer reset\n";
+        m_image_dirty = false;
+        m_sigma_dirty = false;
+        m_low_threshold_dirty = false;
+        m_high_threshold_dirty = false;
+        std::cout<<"flags reset\n";
+        resetImage();
+        std::cout << "image reset.\n";
+    }
 }
 
 int CgImage::getOrientationSector(double dx, double dy) const
@@ -745,11 +794,11 @@ int CgImage::getOrientationSector(double dx, double dy) const
     std::cout << "sector computation failed\n";
     return -1;
 }
-bool CgImage::isLocalMax(std::vector<double> magnitudes, int col, int row, int direction, double thresholdLow)
+bool CgImage::isLocalMax(std::vector<int>& magnitudes, int col, int row, int direction, double thresholdLow)
 {
-    double mC = magnitudes.at(pixelIndex(col, row));
+    int mC = magnitudes.at(pixelIndex(col, row));
     if (mC < thresholdLow) return false;
-    double mL {}, mR {};
+    int mL {}, mR {};
     switch (direction)
     {
     case 0:
@@ -773,7 +822,7 @@ bool CgImage::isLocalMax(std::vector<double> magnitudes, int col, int row, int d
     }
     return (mL <= mC) && (mC >= mR);
 }
-void CgImage::traceAndTreshold(std::vector<double>& maxMagnitude, std::vector<unsigned char>& binaryEdgePixels, int u0, int v0, double thresholdLow)
+void CgImage::traceAndTreshold(std::vector<int>& maxMagnitude, std::vector<unsigned char>& binaryEdgePixels, int u0, int v0, double thresholdLow)
 {
     binaryEdgePixels.at(pixelIndex(u0, v0)) = 255;
     int uL = std::max(u0-1, 0);
@@ -793,50 +842,90 @@ void CgImage::traceAndTreshold(std::vector<double>& maxMagnitude, std::vector<un
     }
 }
 
+void CgImage::usmFilter(double sigma, double a)
+{
+    storeOriginalImage();
+    gaussianFilter(sigma);
+    int imageSize = m_image_width*m_image_height;
+    auto filteredImageData = new unsigned char[imageSize];
+    std::memcpy(filteredImageData, m_image_data, imageSize);
+    resetImage();
+    std::vector<int> mask (imageSize);
+    for (int i = 0; i < imageSize; ++i)
+    {
+        //std::cout << "Filtered image value: " << (int)filteredImageData[i] << ". Original: " << (int)m_image_data[i];
+        mask[i] = (int)m_image_data[i]-(int)filteredImageData[i];
+        //std::cout << ". Mask value: " << mask[i];
+        mask[i] = (int)((double)mask[i] * a);
+        //std::cout << ". Weighted mask value: " << mask[i];
+        m_image_data[i] = std::clamp(m_image_data[i]+mask[i], 0, 255);
+        //std::cout << ". Clamped image value: " << (int)m_image_data[i] << std::endl;
+    }
+    createTexture();
+    resetImage();
+}
+
 //==================================================================================
 //=============================== Aufgabe 4 helpers ================================
 //==================================================================================
 
-std::vector<double> CgImage::filterHorizontal(const std::vector<double>& kernel) const
+std::vector<int> CgImage::filterHorizontal(const std::vector<int>& kernel) const
 {
     size_t radius = kernel.size()/2;
-    std::vector<double> result(m_image_width*m_image_height);
+    int coefficientSum {0};
+    for (auto& x : kernel)
+    {
+        coefficientSum += std::abs(x);
+    }
+
+    std::vector<int> result(m_image_width*m_image_height);
     for (int row = 0; row < m_image_height; ++row)
     {
         for (int col = 0; col < m_image_width; ++col)
         {
-            double accumulator {0.0};
+            int accumulator {0};
             for (int kernelIndex = 0; kernelIndex < kernel.size(); ++kernelIndex)
             {
                 int imageX = std::clamp(static_cast<int>(col - radius + kernelIndex), 0, m_image_width-1);
                 int imageY = row;
-                accumulator += (double)(m_image_data[pixelIndex(imageX, imageY)])*kernel.at(kernelIndex);
+                accumulator += m_image_data[pixelIndex(imageX, imageY)]*kernel.at(kernelIndex);
             }
             result.at(pixelIndex(col, row)) = accumulator;
         }
     }
     return result;
 }
-std::vector<double> CgImage::filterVertical(const std::vector<double>& kernel) const
+std::vector<int> CgImage::filterVertical(const std::vector<int>& kernel) const
 {
     size_t radius = kernel.size()/2;
-    std::vector<double> result(m_image_width*m_image_height);
+    int coefficientSum {0};
+    for (auto& x : kernel)
+    {
+        coefficientSum += std::abs(x);
+    }
+    std::vector<int> result(m_image_width*m_image_height);
     for (int row = 0; row < m_image_height; ++row)
     {
         for (int col = 0; col < m_image_width; ++col)
         {
-            double accumulator {0.0};
+            int accumulator {0};
             for (int kernelIndex = 0; kernelIndex < kernel.size(); ++kernelIndex)
             {
                 int imageX = col;
                 int imageY = std::clamp(static_cast<int>(row - radius + kernelIndex), 0, m_image_height-1);
-                accumulator += (double)(m_image_data[pixelIndex(imageX, imageY)])*kernel.at(kernelIndex);
+                accumulator += m_image_data[pixelIndex(imageX, imageY)]*kernel.at(kernelIndex);
             }
             result.at(pixelIndex(col, row)) = accumulator;
         }
     }
     return result;
 }
+
+//==================================================================================
+//=================================== Aufgabe 5 ====================================
+//==================================================================================
+
+
 
 //==================================================================================
 //==================================== Helpers =====================================
@@ -871,7 +960,7 @@ bool CgImage::LoadFromFile(const char* filename)
     
     storeOriginalImage();
     createTexture();
-    
+    m_image_dirty = true;
     return true;
 }
 
