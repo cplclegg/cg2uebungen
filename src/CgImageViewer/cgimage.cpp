@@ -1091,37 +1091,43 @@ void CgImage::displayHoughAccumulator()
 void CgImage::displayHoughLines()
 {
     constexpr double epsilon = 0.00001;
-    m_bresenham_image.clear();
     int size = m_image_width*m_image_height;
-    m_bresenham_image.resize(size);
     m_bresenham_image.assign(size, 0);
     std::vector<std::pair<double, double>> candidates;
     for (auto& l : m_hough_lines)
     {
         double c = std::cos(l.theta);
         double s = std::sin(l.theta);
+        double r = l.r + (m_image_width/2)*c + (m_image_height/2)*s;
         if (std::abs(s) > epsilon)
         {
-            candidates.emplace_back(0, l.r/s);
-            candidates.emplace_back(m_image_width-1, (l.r-(m_image_width-1)*c)/s);
+            candidates.emplace_back(0, r/s);
+            candidates.emplace_back(m_image_width-1, (r-(m_image_width-1)*c)/s);
         }
         if (std::abs(c) > epsilon)
         {
-            candidates.emplace_back(l.r/c, 0);
-            candidates.emplace_back((l.r - (m_image_height-1) * s) / c, m_image_height-1);
+            candidates.emplace_back(r/c, 0);
+            candidates.emplace_back((r - (m_image_height-1) * s) / c, m_image_height-1);
         }
     }
     std::vector<std::pair<int, int>> endpoints {};
     for (auto& p : candidates)
     {
+        endpoints.clear();
         double x = std::get<0>(p);
         double y = std::get<1>(p);
         if (x >= 0 && x <= m_image_width-1 && y >= 0 && y <= m_image_height-1)
         {
             endpoints.emplace_back(std::round(x), std::round(y));
         }
-    }
-    std::cout << "number of endpoints: " << endpoints.size() << std::endl;
+        if (endpoints.size() == 2)
+        {
+            auto x1 = std::get<0>(endpoints.at(0));
+            auto y1 = std::get<1>(endpoints.at(0));
+            auto x2 = std::get<0>(endpoints.at(1));
+            auto y2 = std::get<1>(endpoints.at(1));
+            bresenhamLines(m_bresenham_image, x1, y1, x2, y2);
+        }
 }
 
 void CgImage::bresenhamLines(std::vector<unsigned char>& out, int x1, int y1, int x2, int y2)
