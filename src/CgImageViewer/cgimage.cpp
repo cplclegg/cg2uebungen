@@ -1046,6 +1046,44 @@ void CgImage::chooseLinesVariantA(int aMin)
     m_hough_accumulator_straight_lines.swap(backup);
 }
 
+void CgImage::displayReducedAccumulatorVariantA(int aMin)
+{
+    auto backup = m_hough_accumulator_straight_lines;
+    auto oldImagePointer = m_image_data;
+    double maxDiscardValue = m_maxAccumulatorValue * (aMin/100.0);
+    int accumulatorSize = m_hough_accumulator_width*m_hough_accumulator_height;
+    // discard all accumulator values below threshold
+    for (int i = 0; i < accumulatorSize; ++i)
+    {
+        int& value = m_hough_accumulator_straight_lines.at(i);
+        if (value <= maxDiscardValue) value = 0;
+    }
+    displayHoughAccumulator();
+    m_hough_accumulator_straight_lines.swap(backup);
+}
+
+void CgImage::displayReducedAccumulatorVariantB(int aMin)
+{
+    auto backup = m_hough_accumulator_straight_lines;
+    double maxDiscardValue = m_maxAccumulatorValue * (aMin/100.0);
+    auto m = m_hough_accumulator_width;
+    auto n = m_hough_accumulator_height;
+    int j0 = n/2;
+    for (int i = 1; i < m_hough_accumulator_width-1; ++i)
+    {
+        for (int j = 1; j < m_hough_accumulator_height-1; ++j)
+        {
+            auto& a = m_hough_accumulator_straight_lines.at(kernelIndex(i,j,m,n));
+            if (!(a > maxDiscardValue && isLocalMaximum(m_hough_accumulator_straight_lines, i, j)))
+            {
+                a = 0;
+            }
+        }
+    }
+    displayHoughAccumulator();
+    m_hough_accumulator_straight_lines.swap(backup);
+}
+
 void CgImage::recursiveClusterResolution(int i, int j, std::vector<std::tuple<int, int, int>>& cluster) 
 {
 	if (i < 0 || j < 0 || i >= m_hough_accumulator_width || j >= m_hough_accumulator_height)

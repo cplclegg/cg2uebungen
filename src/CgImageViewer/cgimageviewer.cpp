@@ -296,12 +296,22 @@ void CgImageViewer::createAufgabe5Tab()
     ImGui::Text("Parameters for the hough transformation");
     ImGui::SliderInt("Angular steps", &a5_angularSteps, 30, 720, "%d", 0);
     ImGui::SliderInt("Radial steps", &a5_radialSteps, 100, 3000, "%d", 0);
+    ImGui::SliderInt("Relative threshold %", &a5_threshold, 1, 100, "%d", 0);
     if(ImGui::Button("Display hough accumulator (normalized)"))
     {
         my_image.houghAccumulatorStraightLine(a4_sigma, a4_tlow, a4_thigh, a5_angularSteps, a5_radialSteps);
         my_image.displayHoughAccumulator();
     }
-    ImGui::SliderInt("Relative threshold %", &a5_threshold, 1, 100, "%d", 0);
+    if(ImGui::Button("Display reduced hough accumulator Variant A"))
+    {
+        my_image.houghAccumulatorStraightLine(a4_sigma, a4_tlow, a4_thigh, a5_angularSteps, a5_radialSteps);
+        my_image.displayReducedAccumulatorVariantA(a5_threshold);
+    }
+    if(ImGui::Button("Display reduced hough accumulator Variant B"))
+    {
+        my_image.houghAccumulatorStraightLine(a4_sigma, a4_tlow, a4_thigh, a5_angularSteps, a5_radialSteps);
+        my_image.displayReducedAccumulatorVariantB(a5_threshold);
+    }
     if (ImGui::Button("Display detected lines with Variant A thresholding"))
     {
         my_image.houghAccumulatorStraightLine(a4_sigma, a4_tlow, a4_thigh, a5_angularSteps, a5_radialSteps);
