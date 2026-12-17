@@ -1218,7 +1218,8 @@ void CgImage::bresenhamLines(std::vector<unsigned char>& out, int x1, int y1, in
     int v = y1;
     while (true)
     {
-        m_bresenham_image.at(pixelIndex(u,v)) = std::abs(m_bresenham_image.at(pixelIndex(u,v)) - 255);
+        //m_bresenham_image.at(pixelIndex(u,v)) = std::abs(m_bresenham_image.at(pixelIndex(u,v)) - 255);
+        m_bresenham_image.at(pixelIndex(u,v)) = 0;
         if (u == x2 && v == y2) break;
         int e2 = 2*error;
         if (e2 >= dy)
