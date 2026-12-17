@@ -67,6 +67,8 @@ public:
   void recursiveClusterResolution(int i, int j, std::vector<std::tuple<int, int, int>>& cluster);
 
   void displayHoughLines();
+  void displayReducedAccumulatorVariantA(int aMin);
+  void displayReducedAccumulatorVariantB(int aMin);
   void printLineParams();
 
 private:
