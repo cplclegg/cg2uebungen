@@ -315,7 +315,10 @@ void CgImageViewer::createAufgabe5Tab()
         my_image.chooseLinesVariantB(a5_threshold);
         my_image.printLineParams();
         my_image.displayHoughLines();
-
+    }
+    if (ImGui::Button("Reset image"))
+    {
+        my_image.resetToOriginal();
     }
 }
 
