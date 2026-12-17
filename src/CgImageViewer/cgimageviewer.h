@@ -70,7 +70,8 @@ private:
     bool a4_showBidirectionalMagnitudes {false};
     //variable and functions for Aufgabe 5
     int a5_threshold {50};
-
+    int a5_angularSteps {180};
+    int a5_radialSteps {1000};
 };
 
 #endif

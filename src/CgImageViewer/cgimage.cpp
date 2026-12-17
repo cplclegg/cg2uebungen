@@ -729,9 +729,6 @@ void CgImage::cannyEdgeDetector(double sigma,  double thresholdLow, double thres
         m_canny_xfiltered = filterHorizontal(gradientKernel);
         m_canny_yfiltered = filterVertical(gradientKernel);
         m_canny_gradient_magnitudes.resize(pixelCount);
-        m_canny_max_magnitudes.resize(pixelCount);
-        m_canny_max_magnitudes.assign(pixelCount, 0.0);
-        m_canny_binary_edge_pixels.resize(pixelCount);
         m_canny_binary_edge_pixels.assign(pixelCount, 0);
         std::cout << "prep done\n";
         for (int col = 0; col < m_image_width; ++col)
@@ -749,7 +746,9 @@ void CgImage::cannyEdgeDetector(double sigma,  double thresholdLow, double thres
     }
     if (m_low_threshold_dirty || magnitudesDirty)
     {
-        std::cout << "Threshold low changed: " << m_low_threshold_dirty << " or magnitude recomputed: " << magnitudesDirty << std::endl;;
+
+        std::cout << "Threshold low changed: " << m_low_threshold_dirty << " or magnitude recomputed: " << magnitudesDirty << std::endl;
+        m_canny_max_magnitudes.assign(pixelCount, 0.0);
         for (int u = 1; u < m_image_width-1; ++u)
         {
             for (int v = 1; v < m_image_height-1; ++v)
@@ -954,8 +953,9 @@ std::vector<int> CgImage::filterVertical(const std::vector<int>& kernel) const
 //=================================== Aufgabe 5 ====================================
 //==================================================================================
 
-void CgImage::houghAccumulatorStraightLine(double cannySigma, double cannyThreshLow, double cannyThreshHigh, int angularSteps, int radialSteps, int aMin)
+void CgImage::houghAccumulatorStraightLine(double cannySigma, double cannyThreshLow, double cannyThreshHigh, int angularSteps, int radialSteps)
 {
+    storeOriginalImage();
     // prepare canny binary edge pixels
     cannyEdgeDetector(cannySigma, cannyThreshLow, cannyThreshHigh);
     // setup
@@ -977,7 +977,6 @@ void CgImage::houghAccumulatorStraightLine(double cannySigma, double cannyThresh
     double r {};
     // create map A
     int accumulatorSize = m_hough_accumulator_width*m_hough_accumulator_height;
-    m_hough_accumulator_straight_lines.resize(accumulatorSize);
     m_hough_accumulator_straight_lines.assign(accumulatorSize, 0);
     // accumulate
     int maxAccumulatorValue {0};
@@ -1004,38 +1003,56 @@ void CgImage::houghAccumulatorStraightLine(double cannySigma, double cannyThresh
     m_maxAccumulatorValue = maxAccumulatorValue;
     m_a5_d0 = d0;
     m_a5_dr = dr;
+    resetImage();
 }
 
-void CgImage::chooseLinesVariantA(int aMin) // NEED TO CHANGE THIS
+void CgImage::chooseLinesVariantA(int aMin)
 {
+    auto backup = m_hough_accumulator_straight_lines;
     m_hough_lines.clear();
+    m_post_threshold_clusters.clear();
     double maxDiscardValue = m_maxAccumulatorValue * (aMin/100.0);
-    auto m = m_hough_accumulator_width;
-    auto n = m_hough_accumulator_height;
-    int j0 = n/2;
-    std::cout << "Max discarded value: " << m_maxAccumulatorValue << ". Discarding...\n";
-    for (int i = 0; i < m_hough_accumulator_width; ++i)
+    int accumulatorSize = m_hough_accumulator_width*m_hough_accumulator_height;
+    // discard all accumulator values below threshold
+    for (int i = 0; i < accumulatorSize; ++i)
+    {
+        int& value = m_hough_accumulator_straight_lines.at(i);
+        if (value <= maxDiscardValue) value = 0;
+    }
+    for(int i = 0; i < m_hough_accumulator_width; ++i)
     {
         for (int j = 0; j < m_hough_accumulator_height; ++j)
         {
-            auto a = m_hough_accumulator_straight_lines.at(kernelIndex(i,j,m,n));
-            if (a > maxDiscardValue)
+            int& m = m_hough_accumulator_width;
+            int& n = m_hough_accumulator_height;
+            if (m_hough_accumulator_straight_lines.at(kernelIndex(i,j,m,n)) != 0)
             {
-                m_hough_lines.emplace_back(i*m_a5_d0, (j - j0)*m_a5_dr, a);
+                std::vector<std::tuple<int, int, int>> cluster {};
+                recursiveClusterResolution(i, j, cluster);
+                m_post_threshold_clusters.push_back(cluster);
             }
         }
     }
-    std::cout << "Sorting lines...\n";
-    std::sort(m_hough_lines.begin(), m_hough_lines.end());
+    std::cout << "Clusters found: " << m_post_threshold_clusters.size() << std::endl;
+    int j0 = m_hough_accumulator_height/2;
+    for (auto& cluster : m_post_threshold_clusters)
+    {
+        auto centerOfMass = CgImage::computeCenterOfMass(cluster);
+        auto i = std::get<0>(centerOfMass);
+        auto j = std::get<1>(centerOfMass);
+        auto a = std::get<2>(centerOfMass);
+        m_hough_lines.emplace_back(i*m_a5_d0, (j - j0)*m_a5_dr, a);
+    }
+    m_hough_accumulator_straight_lines.swap(backup);
 }
 
 void CgImage::recursiveClusterResolution(int i, int j, std::vector<std::tuple<int, int, int>>& cluster) 
 {
-	if (i < 0 || j < 0 || i > m_accumulator_width-1 || j > m_accumulator_height)
+	if (i < 0 || j < 0 || i >= m_hough_accumulator_width || j >= m_hough_accumulator_height)
 	{
 		return;
 	}
-	int& votes = m_hough_accumulator_straight_lines.at(kernelIndex(i,j,m,n))
+	int& votes = m_hough_accumulator_straight_lines.at(kernelIndex(i,j,m_hough_accumulator_width,m_hough_accumulator_height));
 	if (votes == 0) 
 	{
 		return;
@@ -1045,13 +1062,43 @@ void CgImage::recursiveClusterResolution(int i, int j, std::vector<std::tuple<in
 	votes = 0;
 	recursiveClusterResolution(i-1, j, cluster);  // l
 	recursiveClusterResolution(i+1, j, cluster);  // r
-	recursiveClusterResolution(i, j-i, cluster);  // t
+	recursiveClusterResolution(i, j-1, cluster);  // t
 	recursiveClusterResolution(i, j+1, cluster);  // b
 	recursiveClusterResolution(i-1,j-1,cluster);  // tl
 	recursiveClusterResolution(i+1,j-1,cluster);  // tr
 	recursiveClusterResolution(i-1,j+1,cluster);  // bl
 	recursiveClusterResolution(i+1,j+1,cluster);  // br
 }
+
+std::tuple<double, double, int> CgImage::computeCenterOfMass(std::vector<std::tuple<int, int, int>>& cluster)
+{
+    int sum {0};
+    std::tuple<double, double, int> maxVotes {0.0, 0.0, 0};
+    for (auto& entry : cluster)
+    {
+        auto i = std::get<0>(entry);
+        auto j = std::get<1>(entry);
+        auto a = std::get<2>(entry);
+        sum += a;
+        if (a > std::get<2>(maxVotes)) maxVotes = entry;
+    }
+    int i0 = std::get<0>(maxVotes);
+    int j0 = std::get<1>(maxVotes);
+    double i_deviation = 0.0;
+    double j_deviation = 0.0;
+    for (auto& entry : cluster)
+    {
+        auto i = std::get<0>(entry);
+        auto j = std::get<1>(entry);
+        auto a = std::get<2>(entry);
+        double weightingFactor = (double)a/(double)sum;
+        i_deviation += (double)i * weightingFactor;
+        j_deviation += (double)j * weightingFactor;
+    }
+    int averageVotes = sum/cluster.size();
+    return {i_deviation, j_deviation, averageVotes};
+}
+
 
 void CgImage::chooseLinesVariantB(int aMin)
 {
@@ -1116,7 +1163,7 @@ void CgImage::displayHoughLines()
 {
     constexpr double epsilon = 0.00001;
     int size = m_image_width*m_image_height;
-    m_bresenham_image.assign(size, 0);
+    m_bresenham_image.assign(m_image_data, m_image_data+size);
 
     for (auto& l : m_hough_lines)
     {
@@ -1154,6 +1201,10 @@ void CgImage::displayHoughLines()
             bresenhamLines(m_bresenham_image, x1, y1, x2, y2);
         }
     }
+    auto oldImageData = m_image_data;
+    m_image_data = m_bresenham_image.data();
+    createTexture();
+    m_image_data = oldImageData;
 }
 
 void CgImage::bresenhamLines(std::vector<unsigned char>& out, int x1, int y1, int x2, int y2)
@@ -1167,7 +1218,7 @@ void CgImage::bresenhamLines(std::vector<unsigned char>& out, int x1, int y1, in
     int v = y1;
     while (true)
     {
-        m_bresenham_image.at(pixelIndex(u,v)) = 255;
+        m_bresenham_image.at(pixelIndex(u,v)) = std::abs(m_bresenham_image.at(pixelIndex(u,v)) - 255);
         if (u == x2 && v == y2) break;
         int e2 = 2*error;
         if (e2 >= dy)

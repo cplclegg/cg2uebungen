@@ -60,7 +60,7 @@ public:
   void displayCannyEdges();
 
   // A5
-  void houghAccumulatorStraightLine(double cannySigma, double cannyThreshLow, double cannyThreshHigh, int angularSteps, int radialSteps, int aMin);
+  void houghAccumulatorStraightLine(double cannySigma, double cannyThreshLow, double cannyThreshHigh, int angularSteps, int radialSteps);
   void displayHoughAccumulator();
   void chooseLinesVariantA(int aMin);
   void chooseLinesVariantB(int aMin);
@@ -131,6 +131,7 @@ private:
   // Aufgabe 5
   bool isLocalMaximum(std::vector<int>& A, int i, int j);
   void bresenhamLines(std::vector<unsigned char>& out, int x1, int y1, int x2, int y2);
+  static std::tuple<double, double, int> computeCenterOfMass(std::vector<std::tuple<int, int, int>>& cluster);
 
 };
 

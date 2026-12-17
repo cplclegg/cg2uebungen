@@ -280,22 +280,38 @@ void CgImageViewer::createAufgabe4Tab()
 }
 void CgImageViewer::createAufgabe5Tab()
 {
+    ImGui::Text("Parameters for canny edge detection pass");
+    if(ImGui::InputDouble("Sigma", &a4_sigma, 0.1, 1.0, "%.2f", 0))
+    {
+        my_image.setCannySigmaDirty();
+    }
+    if (ImGui::InputDouble("Threshold low", &a4_tlow, 0.1, 1.0, "%.2f", 0))
+    {
+        my_image.setCannyThreshLowDirty();
+    }
+    if (ImGui::InputDouble("Threshold high", &a4_thigh, 0.1, 1.0, "%.2f", 0))
+    {
+        my_image.setCannyThreshHighDirty();
+    }
+    ImGui::Text("Parameters for the hough transformation");
+    ImGui::SliderInt("Angular steps", &a5_angularSteps, 30, 720, "%d", 0);
+    ImGui::SliderInt("Radial steps", &a5_radialSteps, 100, 3000, "%d", 0);
     if(ImGui::Button("Display hough accumulator (normalized)"))
     {
-        my_image.houghAccumulatorStraightLine(1.4, 5.0, 15.0, 180, 1000, 50);
+        my_image.houghAccumulatorStraightLine(a4_sigma, a4_tlow, a4_thigh, a5_angularSteps, a5_radialSteps);
         my_image.displayHoughAccumulator();
     }
     ImGui::SliderInt("Relative threshold %", &a5_threshold, 1, 100, "%d", 0);
     if (ImGui::Button("Display detected lines with Variant A thresholding"))
     {
-        my_image.houghAccumulatorStraightLine(1.4, 5.0, 15.0, 180, 1000, 50);
+        my_image.houghAccumulatorStraightLine(a4_sigma, a4_tlow, a4_thigh, a5_angularSteps, a5_radialSteps);
         my_image.chooseLinesVariantA(a5_threshold);
         my_image.printLineParams();
         my_image.displayHoughLines();
     }
     if (ImGui::Button("Display detected lines with Variant B thresholding"))
     {
-        my_image.houghAccumulatorStraightLine(1.4, 5.0, 15.0, 180, 1000, 50);
+        my_image.houghAccumulatorStraightLine(a4_sigma, a4_tlow, a4_thigh, a5_angularSteps, a5_radialSteps);
         my_image.chooseLinesVariantB(a5_threshold);
         my_image.printLineParams();
         my_image.displayHoughLines();
